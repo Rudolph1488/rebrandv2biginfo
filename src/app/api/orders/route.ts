@@ -96,7 +96,11 @@ export async function POST(request: Request) {
       createdOrderId = String((rpcData as { id: string }).id);
     } else if (
       rpcErr &&
-      !/PGRST202|42883|does not exist/i.test(rpcErr.message || '')
+      rpcErr.code !== 'PGRST202' &&
+      rpcErr.code !== '42883' &&
+      !/PGRST202|42883|does not exist|schema cache|Could not find the function/i.test(
+        rpcErr.message || ''
+      )
     ) {
       return NextResponse.json({ error: rpcErr.message }, { status: 400 });
     } else {
