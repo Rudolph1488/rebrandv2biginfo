@@ -370,46 +370,48 @@ export default function WorkspaceSidebar({
   return (
     <>
       {/* Mobile Sticky Glass Top Header */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-[#0d1017]/85 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex items-center gap-2.5"
-        >
-          <div
-            className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg text-xs font-bold text-white"
-            style={{
-              backgroundColor: org.logo_url ? '#ffffff' : org.primary_color,
-            }}
+      <header className="ios-glass sticky top-0 z-40 border-x-0 border-t-0 px-4 pt-[env(safe-area-inset-top)] lg:hidden">
+        <div className="flex h-16 items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex min-w-0 items-center gap-3"
           >
-            {org.logo_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={org.logo_url}
-                alt={org.name}
-                className="h-full w-full object-contain p-0.5"
-              />
-            ) : (
-              org.name.slice(0, 1).toUpperCase()
+            <div
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs font-bold text-white shadow-xs"
+              style={{
+                backgroundColor: org.logo_url ? '#ffffff' : org.primary_color,
+              }}
+            >
+              {org.logo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={org.logo_url}
+                  alt={org.name}
+                  className="h-full w-full object-contain p-0.5"
+                />
+              ) : (
+                org.name.slice(0, 1).toUpperCase()
+              )}
+            </div>
+            <span className="max-w-[160px] truncate text-sm font-bold text-slate-900 dark:text-white">
+              {org.name}
+            </span>
+          </button>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
+            {(isAdmin || permissions.orders) && (
+              <Link
+                href={`${base}/orders?new=1`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-white shadow-xs"
+                style={{ backgroundColor: org.primary_color }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Замовлення
+              </Link>
             )}
           </div>
-          <span className="max-w-[160px] truncate text-sm font-bold text-slate-900 dark:text-white">
-            {org.name}
-          </span>
-        </button>
-
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          {(isAdmin || permissions.orders) && (
-            <Link
-              href={`${base}/orders`}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-white shadow-xs"
-              style={{ backgroundColor: org.primary_color }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Замовлення
-            </Link>
-          )}
         </div>
       </header>
 
