@@ -245,44 +245,52 @@ export default function WorkspaceSidebar({
           <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
         </button>
 
-        {switcherOpen && (
-          <div className="ios-glass absolute left-3 right-3 top-full z-50 mt-1.5 rounded-2xl p-1.5 shadow-2xl">
-            <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Ваші компанії
-            </p>
-            <div className="max-h-52 overflow-y-auto">
-              {memberships.map((m) => (
+        <div
+          className={`grid transition-all duration-200 ease-out ${
+            switcherOpen
+              ? 'mt-2 grid-rows-[1fr] opacity-100'
+              : 'pointer-events-none grid-rows-[0fr] opacity-0'
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div className="rounded-2xl border border-white/75 bg-white/50 p-1.5 dark:border-white/10 dark:bg-white/[0.05]">
+              <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Ваші компанії
+              </p>
+              <div className="max-h-52 overflow-y-auto">
+                {memberships.map((m) => (
+                  <Link
+                    key={m.id}
+                    href={`/w/${m.organization.slug}`}
+                    onClick={() => {
+                      setSwitcherOpen(false);
+                      setMobileMenuOpen(false);
+                    }}
+                    className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 transition hover:bg-white/70 dark:text-slate-200 dark:hover:bg-white/[0.08]"
+                  >
+                    <span className="truncate">{m.organization.name}</span>
+                    {m.org_id === org.id && (
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    )}
+                  </Link>
+                ))}
+              </div>
+              {isSuperAdmin && (
                 <Link
-                  key={m.id}
-                  href={`/w/${m.organization.slug}`}
+                  href="/superadmin"
                   onClick={() => {
                     setSwitcherOpen(false);
                     setMobileMenuOpen(false);
                   }}
-                  className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-white/70 dark:text-slate-200 dark:hover:bg-white/[0.08]"
+                  className="mt-1 flex items-center gap-1.5 border-t border-slate-900/[0.06] px-2.5 pt-2 pb-1 text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:border-white/10 dark:text-indigo-400"
                 >
-                  <span className="truncate">{m.organization.name}</span>
-                  {m.org_id === org.id && (
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
-                  )}
+                  <Shield className="h-3.5 w-3.5" />
+                  Панель Суперадміна
                 </Link>
-              ))}
+              )}
             </div>
-            {isSuperAdmin && (
-              <Link
-                href="/superadmin"
-                onClick={() => {
-                  setSwitcherOpen(false);
-                  setMobileMenuOpen(false);
-                }}
-                className="mt-1 flex items-center gap-1.5 border-t border-slate-900/[0.06] px-2.5 pt-2 pb-1 text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:border-white/10 dark:text-indigo-400"
-              >
-                <Shield className="h-3.5 w-3.5" />
-                Панель Суперадміна
-              </Link>
-            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* Navigation Sections */}
