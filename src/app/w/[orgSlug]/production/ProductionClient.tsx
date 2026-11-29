@@ -202,7 +202,7 @@ export default function ProductionClient({
 
         <Link
           href={`/w/${org.slug}/calendar`}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-200 dark:hover:bg-white/5"
+          className="ios-glass inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:-translate-y-0.5 dark:text-slate-200"
         >
           <CalendarDays className="h-4 w-4 text-indigo-500" />
           Відкрити Календар
@@ -210,7 +210,7 @@ export default function ProductionClient({
       </div>
 
       {migrationMissing && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-800 backdrop-blur-md dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           Щоб модуль Виробництво запрацював, виконай SQL-міграцію{' '}
           <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs dark:bg-amber-500/20">
             0006_production_and_producer_role.sql
@@ -224,17 +224,17 @@ export default function ProductionClient({
         <button
           type="button"
           onClick={() => setFilter('pending')}
-          className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-2.5 text-left shadow-2xs transition hover:border-amber-300 dark:border-white/10 dark:bg-[#0d1017] sm:p-4"
+          className="ios-glass flex items-center justify-between rounded-[24px] p-3 text-left transition hover:-translate-y-0.5 active:scale-[0.98] sm:p-4"
         >
           <div className="min-w-0">
-            <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:text-xs">
+            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
               Очікують
             </p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:mt-1 sm:text-2xl">
+            <p className="mt-0.5 font-mono text-lg font-extrabold tabular-nums text-slate-900 dark:text-white sm:mt-1 sm:text-2xl">
               {counts.pending}
             </p>
           </div>
-          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400 sm:flex">
+          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 sm:flex">
             <Clock className="h-5 w-5" />
           </div>
         </button>
@@ -242,17 +242,17 @@ export default function ProductionClient({
         <button
           type="button"
           onClick={() => setFilter('in_progress')}
-          className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-2.5 text-left shadow-2xs transition hover:border-indigo-300 dark:border-white/10 dark:bg-[#0d1017] sm:p-4"
+          className="ios-glass flex items-center justify-between rounded-[24px] p-3 text-left transition hover:-translate-y-0.5 active:scale-[0.98] sm:p-4"
         >
           <div className="min-w-0">
-            <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:text-xs">
+            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
               В роботі
             </p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums text-indigo-600 dark:text-indigo-400 sm:mt-1 sm:text-2xl">
+            <p className="mt-0.5 font-mono text-lg font-extrabold tabular-nums text-indigo-600 dark:text-indigo-400 sm:mt-1 sm:text-2xl">
               {counts.inProgress}
             </p>
           </div>
-          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400 sm:flex">
+          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 sm:flex">
             <Play className="h-5 w-5" />
           </div>
         </button>
@@ -260,17 +260,17 @@ export default function ProductionClient({
         <button
           type="button"
           onClick={() => setFilter('done')}
-          className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-2.5 text-left shadow-2xs transition hover:border-emerald-300 dark:border-white/10 dark:bg-[#0d1017] sm:p-4"
+          className="ios-glass flex items-center justify-between rounded-[24px] p-3 text-left transition hover:-translate-y-0.5 active:scale-[0.98] sm:p-4"
         >
           <div className="min-w-0">
-            <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:text-xs">
+            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
               Вироблено
             </p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:mt-1 sm:text-2xl">
+            <p className="mt-0.5 font-mono text-lg font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400 sm:mt-1 sm:text-2xl">
               {counts.done}
             </p>
           </div>
-          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 sm:flex">
+          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 sm:flex">
             <CheckCircle2 className="h-5 w-5" />
           </div>
         </button>
@@ -278,7 +278,7 @@ export default function ProductionClient({
 
       {/* Filters + Search */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-white/5">
+        <div className="ios-glass no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl p-1">
           {[
             { id: 'active', label: `Активні (${counts.pending + counts.inProgress})` },
             { id: 'pending', label: `Очікують (${counts.pending})` },
@@ -291,10 +291,10 @@ export default function ProductionClient({
               onClick={() =>
                 setFilter(t.id as 'active' | 'pending' | 'in_progress' | 'done')
               }
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                 filter === t.id
-                  ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/10 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                  ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               {t.label}
@@ -303,19 +303,19 @@ export default function ProductionClient({
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Пошук за №, товаром, коментарем..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-xs text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-[#0d1017] dark:text-white"
+            className="ios-glass w-full rounded-2xl py-2.5 pl-9 pr-8 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+              className="absolute right-2.5 top-1/2 z-10 -translate-y-1/2 text-slate-400"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -324,14 +324,14 @@ export default function ProductionClient({
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
+        <div className="rounded-2xl border border-red-200/80 bg-red-50/90 px-4 py-2.5 text-sm text-red-700 backdrop-blur-md dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
           {errorMsg}
         </div>
       )}
 
       {/* Production Tasks Queue */}
       {filteredOrders.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white py-16 text-center dark:border-white/10 dark:bg-[#0d1017]">
+        <div className="ios-glass flex flex-col items-center justify-center rounded-[28px] py-16 text-center">
           <Package className="h-10 w-10 text-slate-300 dark:text-slate-600" />
           <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
             Немає заявок на виробництво у цьому фільтрі

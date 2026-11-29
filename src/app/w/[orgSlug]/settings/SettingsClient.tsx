@@ -448,7 +448,7 @@ export default function SettingsClient({
       {tab === 'brand' && (
         <form
           onSubmit={handleSaveBrand}
-          className="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]"
+          className="ios-glass space-y-6 rounded-[28px] p-6"
         >
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
             <div
@@ -568,7 +568,7 @@ export default function SettingsClient({
 
       {/* TAB 2: KANBAN STAGES */}
       {tab === 'kanban' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+        <div className="ios-glass space-y-4 rounded-[28px] p-6">
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Налаштуйте етапи замовлень, їхні кольори та фінальні статуси.
           </p>
@@ -704,7 +704,7 @@ export default function SettingsClient({
 
       {/* TAB 3: TEAM & PERMISSIONS */}
       {tab === 'team' && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+        <div className="ios-glass rounded-[28px] p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-white/10">
             <span className="text-xs text-slate-500 dark:text-slate-400">
               Керуйте правами модулів та відстежуйте статус push-сповіщень
@@ -888,7 +888,7 @@ export default function SettingsClient({
 
       {/* TAB 4: INTEGRATIONS */}
       {tab === 'integrations' && isAdmin && (
-        <div className="space-y-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+        <div className="ios-glass space-y-5 rounded-[28px] p-6">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               Підключені сайти, Telegram та Нова Пошта
@@ -1034,7 +1034,7 @@ export default function SettingsClient({
             </div>
           )}
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+          <div className="ios-glass rounded-[26px] p-5">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Журнал аудиту дій ({initialAuditLogs.length})
             </h2>

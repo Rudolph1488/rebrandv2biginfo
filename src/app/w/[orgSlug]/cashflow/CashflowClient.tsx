@@ -115,29 +115,29 @@ export default function CashflowClient({
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017] sm:p-5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+        <div className="ios-glass rounded-[24px] p-4 sm:p-5">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
             Надходження
           </p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:mt-2 sm:text-2xl">
+          <p className="mt-1 font-mono text-lg font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400 sm:mt-2 sm:text-2xl">
             +{totalIncome.toFixed(0)} {currencySymbol}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017] sm:p-5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+        <div className="ios-glass rounded-[24px] p-4 sm:p-5">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
             Витрати
           </p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-rose-600 dark:text-rose-400 sm:mt-2 sm:text-2xl">
+          <p className="mt-1 font-mono text-lg font-extrabold tabular-nums text-rose-600 dark:text-rose-400 sm:mt-2 sm:text-2xl">
             -{totalExpense.toFixed(0)} {currencySymbol}
           </p>
         </div>
 
-        <div className="col-span-2 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017] sm:col-span-1 sm:p-5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+        <div className="ios-glass col-span-2 rounded-[24px] p-4 sm:col-span-1 sm:p-5">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
             Чистий баланс
           </p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-slate-900 dark:text-white sm:mt-2 sm:text-2xl">
+          <p className="mt-1 font-mono text-xl font-extrabold tabular-nums text-slate-900 dark:text-white sm:mt-2 sm:text-2xl">
             {netBalance.toFixed(2)} {currencySymbol}
           </p>
         </div>
@@ -146,29 +146,29 @@ export default function CashflowClient({
       {/* MOBILE CARDS */}
       <div className="space-y-3 md:hidden">
         {items.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-400">
+          <div className="ios-glass rounded-[26px] p-8 text-center text-sm font-medium text-slate-500 dark:text-slate-400">
             Операцій поки немає.
           </div>
         ) : (
           items.map((tx) => (
             <div
               key={tx.id}
-              className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]"
+              className="ios-glass flex items-center justify-between gap-3 rounded-[24px] p-4"
             >
-              <div>
-                <p className="font-semibold text-slate-900 dark:text-white">
+              <div className="min-w-0">
+                <p className="truncate font-bold text-slate-900 dark:text-white">
                   {tx.category}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                   {tx.comment ||
                     new Date(tx.occurred_at).toLocaleDateString('uk-UA')}
                 </p>
               </div>
               <span
-                className={`text-base font-bold tabular-nums ${
+                className={`shrink-0 rounded-xl px-2.5 py-1 font-mono text-sm font-extrabold tabular-nums ${
                   tx.type === 'income'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
                 }`}
               >
                 {tx.type === 'income' ? '+' : '-'}
@@ -180,15 +180,15 @@ export default function CashflowClient({
       </div>
 
       {/* DESKTOP TABLE */}
-      <div className="hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-white/10 dark:bg-[#0d1017] md:block">
+      <div className="ios-glass hidden overflow-hidden rounded-[26px] md:block">
         {items.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="p-10 text-center text-sm font-medium text-slate-500 dark:text-slate-400">
             Операцій поки немає.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
+              <thead className="border-b border-slate-900/[0.06] bg-white/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Тип</th>
                   <th className="px-5 py-3.5">Категорія</th>
@@ -197,7 +197,7 @@ export default function CashflowClient({
                   <th className="px-5 py-3.5 text-right">Сума</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+              <tbody className="divide-y divide-slate-900/[0.05] dark:divide-white/10">
                 {items.map((tx) => (
                   <tr
                     key={tx.id}

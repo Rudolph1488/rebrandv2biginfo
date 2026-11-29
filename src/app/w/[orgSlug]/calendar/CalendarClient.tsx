@@ -341,20 +341,20 @@ export default function CalendarClient({
         <button
           type="button"
           onClick={jumpToToday}
-          className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-2.5 text-left shadow-2xs transition hover:border-indigo-300 dark:border-white/10 dark:bg-[#0d1017] dark:hover:border-indigo-500/40 sm:p-4"
+          className="ios-glass flex items-center justify-between rounded-[24px] p-3 text-left transition hover:-translate-y-0.5 active:scale-[0.98] sm:p-4"
         >
           <div className="min-w-0">
-            <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:text-xs">
+            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
               Сьогодні
             </p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:mt-1 sm:text-2xl">
+            <p className="mt-0.5 font-mono text-lg font-extrabold tabular-nums text-slate-900 dark:text-white sm:mt-1 sm:text-2xl">
               {todayActiveOrders.length}
-              <span className="ml-1 hidden text-xs font-medium text-slate-400 sm:inline">
+              <span className="ml-1 hidden font-sans text-xs font-medium text-slate-400 sm:inline">
                 (усього {todayOrders.length})
               </span>
             </p>
           </div>
-          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400 sm:flex">
+          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 sm:flex">
             <Clock className="h-5 w-5" />
           </div>
         </button>
@@ -362,18 +362,18 @@ export default function CalendarClient({
         <button
           type="button"
           onClick={() => setActiveTab('overdue')}
-          className={`flex items-center justify-between rounded-2xl border p-2.5 text-left shadow-2xs transition sm:p-4 ${
+          className={`ios-glass flex items-center justify-between rounded-[24px] p-3 text-left transition hover:-translate-y-0.5 active:scale-[0.98] sm:p-4 ${
             overdueOrders.length > 0
-              ? 'border-red-200 bg-red-50/50 hover:border-red-300 dark:border-red-500/30 dark:bg-red-500/10'
-              : 'border-slate-200/80 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-[#0d1017]'
+              ? '!border-red-300/80 !bg-red-50/55 dark:!border-red-500/30 dark:!bg-red-500/10'
+              : ''
           }`}
         >
           <div className="min-w-0">
-            <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:text-xs">
+            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
               Прострочені
             </p>
             <p
-              className={`mt-0.5 text-lg font-bold tabular-nums sm:mt-1 sm:text-2xl ${
+              className={`mt-0.5 font-mono text-lg font-extrabold tabular-nums sm:mt-1 sm:text-2xl ${
                 overdueOrders.length > 0
                   ? 'text-red-600 dark:text-red-400'
                   : 'text-slate-900 dark:text-white'
@@ -383,26 +383,26 @@ export default function CalendarClient({
             </p>
           </div>
           <div
-            className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:flex ${
+            className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl sm:flex ${
               overdueOrders.length > 0
-                ? 'bg-red-100 text-red-600 dark:bg-red-500/20 dark:text-red-400'
-                : 'bg-slate-100 text-slate-400 dark:bg-white/10'
+                ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                : 'bg-slate-900/[0.06] text-slate-400 dark:bg-white/10'
             }`}
           >
             <AlertTriangle className="h-5 w-5" />
           </div>
         </button>
 
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017] sm:p-4">
+        <div className="ios-glass flex items-center justify-between rounded-[24px] p-3 sm:p-4">
           <div className="min-w-0">
-            <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400 sm:text-xs">
+            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
               {MONTH_NAMES[viewDate.getMonth()]}
             </p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:mt-1 sm:text-2xl">
+            <p className="mt-0.5 font-mono text-lg font-extrabold tabular-nums text-slate-900 dark:text-white sm:mt-1 sm:text-2xl">
               {monthCount}
             </p>
           </div>
-          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400 sm:flex">
+          <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 sm:flex">
             <CalendarIcon className="h-5 w-5" />
           </div>
         </div>
@@ -428,19 +428,19 @@ export default function CalendarClient({
       )}
 
       {/* Main Calendar + Day Agenda */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* Month Grid */}
-        <div className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-3 shadow-xs dark:border-white/10 dark:bg-[#0d1017] sm:p-5">
+        <div className="ios-glass min-w-0 rounded-[28px] p-3.5 sm:p-5">
           {/* Month Nav */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
+            <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-lg">
               {MONTH_NAMES[viewDate.getMonth()]} {viewDate.getFullYear()}
             </h2>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => goToMonth(-1)}
-                className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                className="rounded-xl border border-white/75 bg-white/60 p-2 text-slate-600 backdrop-blur-md transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20"
                 title="Попередній місяць"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -448,14 +448,14 @@ export default function CalendarClient({
               <button
                 type="button"
                 onClick={jumpToToday}
-                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+                className="rounded-xl border border-white/75 bg-white/60 px-3 py-1.5 text-xs font-semibold text-slate-700 backdrop-blur-md transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20"
               >
                 Сьогодні
               </button>
               <button
                 type="button"
                 onClick={() => goToMonth(1)}
-                className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                className="rounded-xl border border-white/75 bg-white/60 p-2 text-slate-600 backdrop-blur-md transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20"
                 title="Наступний місяць"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -507,14 +507,14 @@ export default function CalendarClient({
                       setDraggedOrderId(null);
                     }
                   }}
-                  className={`group flex min-h-[50px] min-w-0 cursor-pointer flex-col items-center justify-between rounded-lg border p-1 transition sm:block sm:min-h-[104px] sm:rounded-xl sm:p-2 ${
+                  className={`group flex min-h-[50px] min-w-0 cursor-pointer flex-col items-center justify-between rounded-xl border p-1 transition sm:block sm:min-h-[104px] sm:rounded-2xl sm:p-2 ${
                     dragOverDate === cell.dateKey
                       ? 'border-dashed border-indigo-500 bg-indigo-50/80 ring-2 ring-indigo-500/40 dark:border-indigo-400 dark:bg-indigo-500/20'
                       : isSelected
-                        ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-500/10'
+                        ? 'border-indigo-500/80 bg-white/75 ring-1 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-500/15'
                         : isToday
-                          ? 'border-amber-300 bg-amber-50/30 dark:border-amber-500/40 dark:bg-amber-500/5'
-                          : 'border-slate-100 bg-slate-50/40 hover:border-slate-300 dark:border-white/5 dark:bg-white/[0.02] dark:hover:border-white/20'
+                          ? 'border-amber-400/70 bg-amber-50/50 dark:border-amber-500/40 dark:bg-amber-500/10'
+                          : 'border-white/60 bg-white/40 hover:border-white hover:bg-white/70 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/20 dark:hover:bg-white/[0.06]'
                   } ${!cell.inCurrentMonth ? 'opacity-45' : ''}`}
                 >
                   <div className="flex w-full items-center justify-center sm:justify-between">
@@ -594,16 +594,16 @@ export default function CalendarClient({
         </div>
 
         {/* Right Side Agenda Panel */}
-        <div className="flex min-w-0 flex-col rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0d1017] sm:p-5">
+        <div className="ios-glass flex min-w-0 flex-col rounded-[28px] p-4 sm:p-5">
           {/* Tabs */}
-          <div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
+          <div className="flex gap-1 rounded-2xl bg-slate-900/[0.05] p-1 dark:bg-white/[0.06]">
             <button
               type="button"
               onClick={() => setActiveTab('day')}
-              className={`flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+              className={`flex-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                 activeTab === 'day'
-                  ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/10 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                  ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               {selectedDate === todayKey ? 'Сьогодні' : formatUaDate(selectedDate)} ({selectedDayOrders.length})
@@ -611,10 +611,10 @@ export default function CalendarClient({
             <button
               type="button"
               onClick={() => setActiveTab('overdue')}
-              className={`flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+              className={`flex-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                 activeTab === 'overdue'
-                  ? 'bg-white text-red-600 shadow-2xs dark:bg-white/10 dark:text-red-400'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                  ? 'bg-white text-red-600 shadow-2xs dark:bg-white/15 dark:text-red-400'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               Простр. ({overdueOrders.length})
@@ -623,10 +623,10 @@ export default function CalendarClient({
               <button
                 type="button"
                 onClick={() => setActiveTab('unscheduled')}
-                className={`flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                className={`flex-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                   activeTab === 'unscheduled'
-                    ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/10 dark:text-white'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                    ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 Створені ({unscheduledActive.length})
@@ -636,19 +636,19 @@ export default function CalendarClient({
 
           {/* Search inside agenda */}
           <div className="relative mt-3">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={agendaSearch}
               onChange={(e) => setAgendaSearch(e.target.value)}
               placeholder="Пошук (№, ПІБ, телефон)..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-8 pr-7 text-xs text-slate-800 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+              className="w-full rounded-2xl border border-white/75 bg-white/60 py-2 pl-8 pr-7 text-xs text-slate-800 outline-none backdrop-blur-md focus:border-indigo-400 focus:bg-white/80 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200"
             />
             {agendaSearch && (
               <button
                 type="button"
                 onClick={() => setAgendaSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-2.5 top-1/2 z-10 -translate-y-1/2 text-slate-400 hover:text-slate-600"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -688,9 +688,9 @@ export default function CalendarClient({
                       setDraggedOrderId(null);
                       setDragOverDate(null);
                     }}
-                    className={`space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5 transition dark:border-white/10 dark:bg-white/[0.03] ${
+                    className={`space-y-2.5 rounded-2xl border border-white/75 bg-white/55 p-3.5 backdrop-blur-md transition dark:border-white/10 dark:bg-white/[0.05] ${
                       canManageOrders
-                        ? 'cursor-grab hover:border-indigo-300 active:cursor-grabbing dark:hover:border-indigo-500/40'
+                        ? 'cursor-grab hover:border-indigo-400/70 hover:bg-white/75 active:cursor-grabbing dark:hover:border-indigo-500/40 dark:hover:bg-white/[0.08]'
                         : ''
                     }`}
                   >

@@ -270,7 +270,7 @@ export default function WarehousesClient({
                 setMovProductId(products[0]?.id || '');
                 setMovModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+              className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-semibold text-slate-800 transition hover:-translate-y-0.5 dark:text-slate-200"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
               Рух / Переміщення
@@ -280,7 +280,7 @@ export default function WarehousesClient({
             <button
               type="button"
               onClick={openNewWarehouse}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+              className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-semibold text-slate-800 transition hover:-translate-y-0.5 dark:text-slate-200"
             >
               <Plus className="h-3.5 w-3.5" /> Новий склад
             </button>
@@ -334,10 +334,10 @@ export default function WarehousesClient({
             <button
               type="button"
               onClick={() => setSelectedWarehouseId('all')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
                 selectedWarehouseId === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-white/15'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0e1118] dark:text-slate-300'
+                  ? 'bg-slate-900 text-white shadow-xs dark:bg-white/15'
+                  : 'ios-glass text-slate-700 dark:text-slate-200'
               }`}
             >
               Усі склади
@@ -347,10 +347,10 @@ export default function WarehousesClient({
                 key={w.id}
                 type="button"
                 onClick={() => setSelectedWarehouseId(w.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
                   selectedWarehouseId === w.id
-                    ? 'bg-slate-900 text-white dark:bg-white/15'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0e1118] dark:text-slate-300'
+                    ? 'bg-slate-900 text-white shadow-xs dark:bg-white/15'
+                    : 'ios-glass text-slate-700 dark:text-slate-200'
                 }`}
               >
                 {w.name}
@@ -358,7 +358,7 @@ export default function WarehousesClient({
             ))}
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-white/10 dark:bg-[#0e1118]">
+          <div className="ios-glass overflow-hidden rounded-[26px]">
             {filteredStock.length === 0 ? (
               <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
                 {warehouses.length === 0
@@ -437,7 +437,7 @@ export default function WarehousesClient({
 
       {/* TAB 2: MOVEMENTS */}
       {tab === 'movements' && (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-white/10 dark:bg-[#0e1118]">
+        <div className="ios-glass overflow-hidden rounded-[26px]">
           {movements.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               Документів руху ще немає.
@@ -517,7 +517,7 @@ export default function WarehousesClient({
             return (
               <div
                 key={w.id}
-                className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0e1118]"
+                className="ios-glass rounded-[26px] p-5"
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">

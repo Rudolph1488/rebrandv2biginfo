@@ -164,7 +164,7 @@ export default function ClientDossierClient({
       </Link>
 
       {/* Dossier Header Card */}
-      <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0d1017]">
+      <div className="ios-glass relative overflow-hidden rounded-[28px] p-6">
         <div
           className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full opacity-15 blur-3xl"
           style={{ backgroundColor: org.primary_color }}
@@ -227,7 +227,7 @@ export default function ClientDossierClient({
 
       {/* 3 Financial KPI Cards (LTV, Orders, Avg Check) */}
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#0d1017] sm:p-5">
+        <div className="ios-glass rounded-[24px] p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
               Оборот (LTV)
@@ -240,7 +240,7 @@ export default function ClientDossierClient({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#0d1017] sm:p-5">
+        <div className="ios-glass rounded-[24px] p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
               Замовлень
@@ -252,7 +252,7 @@ export default function ClientDossierClient({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#0d1017] sm:p-5">
+        <div className="ios-glass rounded-[24px] p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
               Середній чек
@@ -307,7 +307,7 @@ export default function ClientDossierClient({
       {tab === 'overview' && (
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Contacts & Delivery */}
-          <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+          <div className="ios-glass space-y-4 rounded-[26px] p-5">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Контакти та Нова Пошта
             </h2>
@@ -381,7 +381,7 @@ export default function ClientDossierClient({
           </div>
 
           {/* Quick Notes */}
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+          <div className="ios-glass flex flex-col justify-between rounded-[26px] p-5">
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Нотатки менеджера
@@ -425,7 +425,7 @@ export default function ClientDossierClient({
 
       {/* TAB 2: ORDER HISTORY */}
       {tab === 'orders' && (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+        <div className="ios-glass overflow-hidden rounded-[26px]">
           {orders.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               У цього клієнта ще немає замовлень.
@@ -496,7 +496,7 @@ export default function ClientDossierClient({
       {tab === 'edit' && (
         <form
           onSubmit={handleSaveEdit}
-          className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]"
+          className="ios-glass space-y-4 rounded-[26px] p-6"
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
