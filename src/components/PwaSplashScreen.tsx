@@ -2,23 +2,14 @@
 
 import { useEffect, useState } from 'react';
 
-const SPLASH_SEEN_KEY = 'centrum-pwa-splash-seen';
-
 export function PwaSplashScreen() {
   const [visible, setVisible] = useState(false);
   const [fading, setFading] = useState(false);
 
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem(SPLASH_SEEN_KEY)) return;
-      sessionStorage.setItem(SPLASH_SEEN_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
-
     const showTimer = setTimeout(() => setVisible(true), 0);
-    const fadeTimer = setTimeout(() => setFading(true), 700);
-    const hideTimer = setTimeout(() => setVisible(false), 1150);
+    const fadeTimer = setTimeout(() => setFading(true), 850);
+    const hideTimer = setTimeout(() => setVisible(false), 1350);
 
     return () => {
       clearTimeout(showTimer);
