@@ -207,7 +207,7 @@ export default function WorkspaceSidebar({
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col rounded-none lg:ios-glass lg:rounded-[28px]">
+    <div className="ios-glass flex h-full flex-col rounded-none lg:rounded-[28px]">
       {/* Workspace Switcher */}
       <div className="relative border-b border-slate-900/[0.06] p-3 dark:border-white/[0.08]">
         <button
@@ -370,7 +370,7 @@ export default function WorkspaceSidebar({
   return (
     <>
       {/* Mobile Sticky Glass Top Header */}
-      <header className="ios-glass sticky top-0 z-40 border-x-0 border-t-0 !bg-white/85 px-4 pt-[env(safe-area-inset-top)] dark:!bg-[#0b0f1c]/85 lg:hidden">
+      <header className="ios-glass sticky top-0 z-40 border-x-0 border-t-0 px-4 pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="flex h-16 items-center justify-between gap-3">
           <button
             type="button"
@@ -424,20 +424,20 @@ export default function WorkspaceSidebar({
 
       {/* Mobile Full Slide-Over Menu */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="relative h-full w-[285px] max-w-[85vw] overflow-hidden rounded-r-[28px] border-r border-white/80 bg-white/92 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-[0_24px_60px_rgba(15,23,42,0.22)] backdrop-blur-2xl dark:border-white/12 dark:bg-[#0b0f1c]/95 dark:shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
+        <div className="fixed inset-0 z-50 flex bg-slate-950/75 backdrop-blur-md lg:hidden">
+          <div className="relative h-full w-72">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Закрити меню"
-              className="absolute right-3 top-[max(0.85rem,env(safe-area-inset-top))] z-20 rounded-xl bg-slate-900/[0.06] p-2 text-slate-600 transition hover:bg-slate-900/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/15"
+              className="absolute right-3 top-[max(0.85rem,env(safe-area-inset-top))] z-20 rounded-xl bg-slate-900/[0.06] p-2 text-slate-500 transition hover:bg-slate-900/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/15"
             >
               <X className="h-4 w-4" />
             </button>
             {sidebarContent}
           </div>
           <div
-            className="flex-1 bg-slate-950/65 backdrop-blur-sm"
+            className="flex-1"
             onClick={() => setMobileMenuOpen(false)}
           />
         </div>
