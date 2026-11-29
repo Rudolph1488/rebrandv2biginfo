@@ -207,7 +207,7 @@ export default function WorkspaceSidebar({
   }
 
   const sidebarContent = (
-    <div className="ios-glass flex h-full flex-col rounded-none border-r lg:rounded-[28px]">
+    <div className="ios-glass flex h-full flex-col rounded-none lg:rounded-[28px]">
       {/* Workspace Switcher */}
       <div className="relative border-b border-slate-900/[0.06] p-3 dark:border-white/[0.08]">
         <button
