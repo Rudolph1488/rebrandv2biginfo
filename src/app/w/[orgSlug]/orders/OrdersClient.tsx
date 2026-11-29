@@ -1139,7 +1139,7 @@ export default function OrdersClient({
                         onClick={() =>
                           router.push(`/w/${org.slug}/orders/${ord.id}`)
                         }
-                        className="cursor-pointer rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_2px_8px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md active:cursor-grabbing dark:border-white/[0.08] dark:bg-[#111521] dark:hover:border-white/20"
+                        className="cursor-pointer rounded-2xl border border-white/80 bg-white/55 p-3.5 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/75 hover:shadow-md active:cursor-grabbing dark:border-white/12 dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] dark:hover:border-white/20 dark:hover:bg-white/[0.1]"
                         style={{
                           borderLeftWidth: '3px',
                           borderLeftColor: st.color || org.primary_color,
@@ -1162,7 +1162,7 @@ export default function OrdersClient({
                         </p>
 
                         {ord.order_items && ord.order_items.length > 0 && (
-                          <div className="mt-2 space-y-1 rounded-lg bg-slate-50/90 p-1.5 text-[11px] dark:bg-white/[0.04]">
+                          <div className="mt-2 space-y-1 rounded-xl border border-white/60 bg-white/45 p-2 text-[11px] dark:border-white/10 dark:bg-white/[0.04]">
                             {ord.order_items.slice(0, 2).map((item) => {
                               const attrText = item.attributes
                                 ? Object.entries(item.attributes)
@@ -1242,7 +1242,7 @@ export default function OrdersClient({
                           );
                         })()}
 
-                        <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-white/10">
+                        <div className="mt-2.5 flex items-center justify-between border-t border-slate-900/[0.06] pt-2 dark:border-white/10">
                           <span className="text-xs font-bold tabular-nums text-slate-900 dark:text-white">
                             {Number(ord.total_amount).toFixed(0)} {currencySymbol}
                           </span>
@@ -1264,7 +1264,7 @@ export default function OrdersClient({
                       <button
                         type="button"
                         onClick={() => setFinalVisibleCount((c) => c + 5)}
-                        className="w-full rounded-xl border border-dashed border-slate-200 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-white/15 dark:text-slate-300 dark:hover:bg-white/5"
+                        className="w-full rounded-xl border border-dashed border-white/75 bg-white/40 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white/65 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
                       >
                         Завантажити ще (+5 з {colOrders.length - finalVisibleCount})
                       </button>
