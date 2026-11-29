@@ -389,7 +389,7 @@ export default function SettingsClient({
           className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
             tab === 'brand'
               ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
           }`}
         >
           <Palette className="h-3.5 w-3.5" /> Загальні та Бренд
@@ -400,7 +400,7 @@ export default function SettingsClient({
           className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
             tab === 'kanban'
               ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
           }`}
         >
           <Kanban className="h-3.5 w-3.5" /> Етапи замовлень
@@ -411,7 +411,7 @@ export default function SettingsClient({
           className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
             tab === 'team'
               ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
           }`}
         >
           <Users className="h-3.5 w-3.5" /> Команда і Доступи ({members.length})
@@ -423,7 +423,7 @@ export default function SettingsClient({
             className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
               tab === 'integrations'
                 ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
-                : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
             }`}
           >
             <Plug className="h-3.5 w-3.5" /> Інтеграції ({channels.length})
@@ -436,7 +436,7 @@ export default function SettingsClient({
             className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
               tab === 'audit'
                 ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
-                : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
             }`}
           >
             <History className="h-3.5 w-3.5" /> Аудит ({initialAuditLogs.length})

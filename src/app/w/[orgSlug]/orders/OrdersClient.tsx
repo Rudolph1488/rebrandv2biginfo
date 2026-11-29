@@ -1761,7 +1761,7 @@ export default function OrdersClient({
                                 }
                                 className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${item.apparelMethod === 'dtf'
                                   ? 'bg-indigo-600 text-white shadow-2xs'
-                                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                                   }`}
                               >
                                 DTF-друк (рулон)
@@ -1773,7 +1773,7 @@ export default function OrdersClient({
                                 }
                                 className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${item.apparelMethod === 'embroidery'
                                   ? 'bg-indigo-600 text-white shadow-2xs'
-                                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                                   }`}
                               >
                                 Вишивка

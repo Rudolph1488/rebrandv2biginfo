@@ -274,7 +274,7 @@ export default function ClientDossierClient({
           className={`shrink-0 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
             tab === 'overview'
               ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
           }`}
         >
           Профіль і Доставка
@@ -285,7 +285,7 @@ export default function ClientDossierClient({
           className={`shrink-0 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
             tab === 'orders'
               ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
           }`}
         >
           Історія замовлень ({orders.length})
@@ -296,7 +296,7 @@ export default function ClientDossierClient({
           className={`shrink-0 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
             tab === 'edit'
               ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
           }`}
         >
           Редагувати дані
