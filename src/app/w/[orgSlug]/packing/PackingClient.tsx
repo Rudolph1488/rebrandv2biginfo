@@ -352,25 +352,34 @@ export default function PackingClient({
                       Відправлено НП →
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={busyId === o.id}
-                      onClick={() => handleAction(o.id, 'pack')}
-                      className={`flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold text-white transition disabled:opacity-60 ${
-                        allChecked
-                          ? 'bg-emerald-600 hover:bg-emerald-700'
-                          : 'bg-indigo-600 hover:bg-indigo-700'
-                      }`}
-                    >
-                      {busyId === o.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <PackageCheck className="h-4 w-4" />
-                      )}
-                      {allChecked
-                        ? 'Усе перевірено • Упаковано ✓'
-                        : 'Позначити як Упаковано ✓'}
-                    </button>
+                    (() => {
+                      const checkedCount = o.order_items.filter(
+                        (it) => checkedItems[it.id]
+                      ).length;
+                      const canPack =
+                        o.order_items.length === 0 || allChecked;
+                      return (
+                        <button
+                          type="button"
+                          disabled={!canPack || busyId === o.id}
+                          onClick={() => handleAction(o.id, 'pack')}
+                          className={`flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
+                            canPack
+                              ? 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60'
+                              : 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500'
+                          }`}
+                        >
+                          {busyId === o.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <PackageCheck className="h-4 w-4" />
+                          )}
+                          {canPack
+                            ? 'Усе перевірено • Упаковано ✓'
+                            : `Відзначте всі позиції (${checkedCount}/${o.order_items.length})`}
+                        </button>
+                      );
+                    })()
                   )}
                 </div>
               </div>
