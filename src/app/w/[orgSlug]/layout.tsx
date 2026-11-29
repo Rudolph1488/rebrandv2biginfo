@@ -5,6 +5,7 @@ import WorkspaceSidebar from '@/components/WorkspaceSidebar';
 import ThemeToggle from '@/components/ThemeToggle';
 import { NotificationPrompt } from '@/components/NotificationPrompt';
 import { InstallAppBanner } from '@/components/InstallAppBanner';
+import { CommandPalette } from '@/components/CommandPalette';
 import { Plus, Sparkles } from 'lucide-react';
 
 export default async function WorkspaceLayout({
@@ -56,6 +57,19 @@ export default async function WorkspaceLayout({
           </div>
 
           <div className="flex items-center gap-2.5">
+            <CommandPalette
+              orgSlug={org.slug}
+              primaryColor={org.primary_color}
+              isAdmin={isAdmin}
+              canOrders={permissions.orders}
+              canProduction={Boolean(permissions.production)}
+              canClients={permissions.clients}
+              canProducts={permissions.products}
+              canWarehouses={Boolean(permissions.warehouses)}
+              canCashflow={permissions.cashflow}
+              canSettings={permissions.settings}
+              isProducer={membership.role === 'producer'}
+            />
             <ThemeToggle />
             {(isAdmin || permissions.orders) && (
               <Link

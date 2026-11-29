@@ -1087,7 +1087,11 @@ export default function OrdersClient({
                         onClick={() =>
                           router.push(`/w/${org.slug}/orders/${ord.id}`)
                         }
-                        className="cursor-pointer rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs transition hover:border-slate-300 active:cursor-grabbing dark:border-white/10 dark:bg-[#0d1017] dark:hover:border-white/20"
+                        className="cursor-pointer rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_2px_8px_rgba(15,23,42,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md active:cursor-grabbing dark:border-white/[0.08] dark:bg-[#111521] dark:hover:border-white/20"
+                        style={{
+                          borderLeftWidth: '3px',
+                          borderLeftColor: st.color || org.primary_color,
+                        }}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-mono text-[11px] font-semibold text-slate-400">
