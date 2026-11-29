@@ -104,3 +104,15 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Lock background page scroll whenever any modal, drawer, or CommandPalette (.fixed.inset-0.z-50) is open */
+html:has(.fixed.inset-0.z-50),
+body:has(.fixed.inset-0.z-50) {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+.fixed.inset-0.z-50,
+.fixed.inset-0.z-50 * {
+  overscroll-behavior: contain;
+}
