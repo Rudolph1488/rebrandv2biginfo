@@ -24,6 +24,7 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "SF Pro Display", ui-sans-serif, system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Diia / iOS iridescent aurora gradient canvas */
@@ -36,7 +37,7 @@ body {
     radial-gradient(at 15% 88%, rgba(192, 132, 252, 0.28) 0px, transparent 48%),
     linear-gradient(135deg, #dce9ff 0%, #e6e0ff 48%, #d7f5ee 100%);
   background-size: 100% 100%;
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 .dark .bg-dot-grid {
@@ -48,7 +49,14 @@ body {
     radial-gradient(at 15% 85%, rgba(168, 85, 247, 0.24) 0px, transparent 46%),
     linear-gradient(135deg, #060813 0%, #0b0f1f 50%, #07121a 100%);
   background-size: 100% 100%;
-  background-attachment: fixed;
+  background-attachment: scroll;
+}
+
+@media (min-width: 1024px) {
+  .bg-dot-grid,
+  .dark .bg-dot-grid {
+    background-attachment: fixed;
+  }
 }
 
 /* True translucent Diia / iOS Liquid Glass surface */
@@ -78,6 +86,15 @@ body {
   box-shadow:
     0 16px 44px -8px rgba(0, 0, 0, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* Lighter GPU blur on mobile/tablet for 60/120fps momentum scrolling */
+@media (max-width: 1023px) {
+  .ios-glass,
+  .dark .ios-glass {
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+  }
 }
 
 /* Sleek modern scrollbar */
