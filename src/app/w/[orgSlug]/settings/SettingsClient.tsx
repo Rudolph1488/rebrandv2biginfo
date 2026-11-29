@@ -124,6 +124,7 @@ export default function SettingsClient({
   const [dragStageIdx, setDragStageIdx] = useState<number | null>(null);
   const [savingKanban, setSavingKanban] = useState(false);
   const [kanbanSavedMsg, setKanbanSavedMsg] = useState(false);
+  const [kanbanErrorMsg, setKanbanErrorMsg] = useState<string | null>(null);
 
   function moveStage(fromIdx: number, toIdx: number) {
     if (
@@ -225,57 +226,34 @@ export default function SettingsClient({
   async function handleSaveKanban() {
     setSavingKanban(true);
     setKanbanSavedMsg(false);
-    const supabase = createClient();
+    setKanbanErrorMsg(null);
 
     const keptIds = new Set(statuses.map((s) => s.id).filter(Boolean));
     const removedIds = initialStatuses
       .map((s) => s.id)
       .filter((id) => !keptIds.has(id));
 
-    if (removedIds.length > 0) {
-      await supabase
-        .from('order_statuses')
-        .delete()
-        .eq('org_id', org.id)
-        .in('id', removedIds);
-    }
+    const res = await fetch('/api/settings/statuses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgId: org.id,
+        statuses,
+        removedIds,
+      }),
+    });
 
-    const updatedStatuses = [...statuses];
-    for (let idx = 0; idx < updatedStatuses.length; idx++) {
-      const s = updatedStatuses[idx];
-      if (s.id) {
-        await supabase
-          .from('order_statuses')
-          .update({
-            name: s.name.trim() || `Етап ${idx + 1}`,
-            color: s.color || '#64748b',
-            position: idx,
-            is_final: Boolean(s.is_final),
-          })
-          .eq('id', s.id)
-          .eq('org_id', org.id);
-      } else {
-        const uniqueSlug = `stage_${Date.now()}_${idx}`;
-        const { data: inserted } = await supabase
-          .from('order_statuses')
-          .insert({
-            org_id: org.id,
-            name: s.name.trim() || `Етап ${idx + 1}`,
-            slug: uniqueSlug,
-            color: s.color || '#64748b',
-            position: idx,
-            is_final: Boolean(s.is_final),
-          })
-          .select('id')
-          .single();
-        if (inserted) {
-          updatedStatuses[idx] = { ...s, id: inserted.id };
-        }
-      }
-    }
-
-    setStatuses(updatedStatuses);
+    const data = await res.json();
     setSavingKanban(false);
+
+    if (!res.ok) {
+      setKanbanErrorMsg(data.error || 'Не вдалося зберегти етапи');
+      return;
+    }
+
+    if (data.statuses) {
+      setStatuses(data.statuses);
+    }
     setKanbanSavedMsg(true);
     setTimeout(() => setKanbanSavedMsg(false), 2500);
     router.refresh();
@@ -710,6 +688,11 @@ export default function SettingsClient({
               {savingKanban && <Loader2 className="h-4 w-4 animate-spin" />}
               Зберегти етапи
             </button>
+            {kanbanErrorMsg && (
+              <span className="text-xs font-semibold text-red-600 dark:text-red-400">
+                {kanbanErrorMsg}
+              </span>
+            )}
             {kanbanSavedMsg && (
               <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                 ✓ Етапи оновлено
