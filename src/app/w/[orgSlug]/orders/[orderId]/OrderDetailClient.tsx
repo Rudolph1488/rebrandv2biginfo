@@ -233,7 +233,10 @@ export default function OrderDetailClient({
   const [isEditingItems, setIsEditingItems] = useState(false);
   const [isEditingDelivery, setIsEditingDelivery] = useState(false);
   const [pendingStage, setPendingStage] = useState<OrderStatus | null>(null);
+  const [modalDeadline, setModalDeadline] = useState('');
   const [changingStage, setChangingStage] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingOrder, setDeletingOrder] = useState(false);
 
   // Payment quick-add
   const [paying, setPaying] = useState(false);
@@ -360,7 +363,10 @@ export default function OrderDetailClient({
     }
   }
 
-  async function handleStatusChange(newStatusId: string) {
+  async function handleStatusChange(
+    newStatusId: string,
+    deadlineOverride?: string | null
+  ) {
     setErrorMsg(null);
     setChangingStage(true);
     const prevStatus = statusId;
@@ -369,7 +375,12 @@ export default function OrderDetailClient({
     const res = await fetch('/api/orders/status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orgId: org.id, orderId: order.id, newStatusId }),
+      body: JSON.stringify({
+        orgId: org.id,
+        orderId: order.id,
+        newStatusId,
+        deadline: deadlineOverride || undefined,
+      }),
     });
     const data = await res.json();
     setChangingStage(false);
@@ -377,6 +388,10 @@ export default function OrderDetailClient({
       setErrorMsg(data.error || 'Помилка зміни етапу');
       setStatusId(prevStatus);
       return;
+    }
+    if (deadlineOverride) {
+      setDeadline(deadlineOverride);
+      setOrder((o) => ({ ...o, deadline: deadlineOverride }));
     }
     setPendingStage(null);
     if (data.stockDeducted) {
@@ -742,10 +757,12 @@ export default function OrderDetailClient({
 
   async function handleDeleteOrder() {
     if (!canDelete) return;
-    if (!confirm(`Видалити замовлення #${order.order_number}?`)) return;
+    setDeletingOrder(true);
     const supabase = createClient();
     const { error } = await supabase.from('orders').delete().eq('id', order.id);
+    setDeletingOrder(false);
     if (!error) {
+      setDeleteModalOpen(false);
       router.push(`/w/${org.slug}/orders`);
       router.refresh();
     }
@@ -824,7 +841,10 @@ export default function OrderDetailClient({
               return (
                 <button
                   type="button"
-                  onClick={() => setPendingStage(nextStage)}
+                  onClick={() => {
+                    setModalDeadline(deadline || '');
+                    setPendingStage(nextStage);
+                  }}
                   className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
                   style={{ backgroundColor: org.primary_color }}
                 >
@@ -837,7 +857,7 @@ export default function OrderDetailClient({
             {canDelete && (
               <button
                 type="button"
-                onClick={handleDeleteOrder}
+                onClick={() => setDeleteModalOpen(true)}
                 className="rounded-xl border border-slate-200/90 p-2.5 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-white/10 dark:hover:border-red-500/30 dark:hover:bg-red-500/10"
                 title="Видалити замовлення"
               >
@@ -865,7 +885,10 @@ export default function OrderDetailClient({
                       type="button"
                       disabled={isCurrent}
                       onClick={() => {
-                        if (!isCurrent) setPendingStage(st);
+                        if (!isCurrent) {
+                          setModalDeadline(deadline || '');
+                          setPendingStage(st);
+                        }
                       }}
                       className={`group relative flex min-w-[116px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-3 text-xs font-semibold transition ${
                         isCurrent
@@ -1917,6 +1940,16 @@ export default function OrderDetailClient({
       {pendingStage && (() => {
         const currentStage = statuses.find((s) => s.id === statusId);
         const isCancelTarget = /скасов/i.test(pendingStage.name);
+        const needsDeadline =
+          pendingStage.position > 0 && !isCancelTarget && !deadline;
+        const canConfirm = !needsDeadline || Boolean(modalDeadline.trim());
+
+        const addDaysStr = (days: number) => {
+          const d = new Date();
+          d.setDate(d.getDate() + days);
+          return d.toISOString().slice(0, 10);
+        };
+
         return (
           <div
             className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
@@ -1976,6 +2009,37 @@ export default function OrderDetailClient({
                 </span>
               </div>
 
+              {needsDeadline && (
+                <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                    Для переходу в «{pendingStage.name}» вкажіть дедлайн
+                    відвантаження:
+                  </p>
+                  <input
+                    type="date"
+                    value={modalDeadline}
+                    onChange={(e) => setModalDeadline(e.target.value)}
+                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none dark:border-amber-500/30 dark:bg-[#131722] dark:text-white"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: 'Сьогодні', days: 0 },
+                      { label: 'Завтра', days: 1 },
+                      { label: '+3 дні', days: 3 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setModalDeadline(addDaysStr(preset.days))}
+                        className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-white/5 dark:text-amber-300"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="mt-5 flex justify-end gap-2">
                 <button
                   type="button"
@@ -1987,9 +2051,14 @@ export default function OrderDetailClient({
                 </button>
                 <button
                   type="button"
-                  disabled={changingStage}
-                  onClick={() => handleStatusChange(pendingStage.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:opacity-60 ${
+                  disabled={changingStage || !canConfirm}
+                  onClick={() =>
+                    handleStatusChange(
+                      pendingStage.id,
+                      needsDeadline ? modalDeadline : undefined
+                    )
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     isCancelTarget ? 'bg-red-600 hover:bg-red-700' : ''
                   }`}
                   style={
@@ -2013,6 +2082,48 @@ export default function OrderDetailClient({
           </div>
         );
       })()}
+
+      {/* Delete Order In-App Modal */}
+      {deleteModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
+          onClick={() => !deletingOrder && setDeleteModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-t-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#131722] sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Видалити замовлення #{order.order_number}?
+            </h3>
+            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              Усі позиції та історія замовлення будуть видалені. Цю дію
+              неможливо скасувати.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingOrder}
+                onClick={() => setDeleteModalOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                disabled={deletingOrder}
+                onClick={handleDeleteOrder}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {deletingOrder && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                Видалити
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

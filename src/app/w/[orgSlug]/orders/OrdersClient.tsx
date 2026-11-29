@@ -149,6 +149,7 @@ export default function OrdersClient({
     order: OrderRecord;
     targetStage: OrderStatus;
   } | null>(null);
+  const [modalDeadline, setModalDeadline] = useState('');
   const [movingStage, setMovingStage] = useState(false);
 
   const orders = search.trim() && searchResults ? searchResults : localOrders;
@@ -717,21 +718,39 @@ export default function OrdersClient({
     const ord = orders.find((o) => o.id === orderId);
     const targetStage = statuses.find((s) => s.id === newStatusId);
     if (!ord || !targetStage || ord.status_id === newStatusId) return;
+    setModalDeadline(ord.deadline || '');
     setPendingMove({ order: ord, targetStage });
   }
 
-  async function moveOrderStatus(orderId: string, newStatusId: string) {
+  async function moveOrderStatus(
+    orderId: string,
+    newStatusId: string,
+    deadlineOverride?: string | null
+  ) {
     setStatusError(null);
     setMovingStage(true);
     const prevOrders = orders;
     setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status_id: newStatusId } : o))
+      prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              status_id: newStatusId,
+              deadline: deadlineOverride ?? o.deadline,
+            }
+          : o
+      )
     );
 
     const res = await fetch('/api/orders/status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orgId: org.id, orderId, newStatusId }),
+      body: JSON.stringify({
+        orgId: org.id,
+        orderId,
+        newStatusId,
+        deadline: deadlineOverride || undefined,
+      }),
     });
 
     const data = await res.json();
@@ -2235,6 +2254,18 @@ export default function OrdersClient({
           (s) => s.id === pendingMove.order.status_id
         );
         const isCancelTarget = /скасов/i.test(pendingMove.targetStage.name);
+        const needsDeadline =
+          pendingMove.targetStage.position > 0 &&
+          !isCancelTarget &&
+          !pendingMove.order.deadline;
+        const canConfirm = !needsDeadline || Boolean(modalDeadline.trim());
+
+        const addDaysStr = (days: number) => {
+          const d = new Date();
+          d.setDate(d.getDate() + days);
+          return d.toISOString().slice(0, 10);
+        };
+
         return (
           <div
             className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
@@ -2294,6 +2325,37 @@ export default function OrdersClient({
                 </span>
               </div>
 
+              {needsDeadline && (
+                <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                    Для переходу в «{pendingMove.targetStage.name}» вкажіть
+                    дедлайн відвантаження:
+                  </p>
+                  <input
+                    type="date"
+                    value={modalDeadline}
+                    onChange={(e) => setModalDeadline(e.target.value)}
+                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none dark:border-amber-500/30 dark:bg-[#131722] dark:text-white"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: 'Сьогодні', days: 0 },
+                      { label: 'Завтра', days: 1 },
+                      { label: '+3 дні', days: 3 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setModalDeadline(addDaysStr(preset.days))}
+                        className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-white/5 dark:text-amber-300"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="mt-5 flex justify-end gap-2">
                 <button
                   type="button"
@@ -2305,23 +2367,24 @@ export default function OrdersClient({
                 </button>
                 <button
                   type="button"
-                  disabled={movingStage}
+                  disabled={movingStage || !canConfirm}
                   onClick={() =>
                     moveOrderStatus(
                       pendingMove.order.id,
-                      pendingMove.targetStage.id
+                      pendingMove.targetStage.id,
+                      needsDeadline ? modalDeadline : undefined
                     )
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:opacity-60 ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     isCancelTarget ? 'bg-red-600 hover:bg-red-700' : ''
                   }`}
                   style={
                     isCancelTarget
                       ? undefined
                       : {
-                          backgroundColor:
-                            pendingMove.targetStage.color || org.primary_color,
-                        }
+                        backgroundColor:
+                          pendingMove.targetStage.color || org.primary_color,
+                      }
                   }
                 >
                   {movingStage ? (

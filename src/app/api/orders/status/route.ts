@@ -11,10 +11,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { orgId, orderId, newStatusId } = (await request.json()) as {
+    const { orgId, orderId, newStatusId, deadline } = (await request.json()) as {
       orgId: string;
       orderId: string;
       newStatusId: string;
+      deadline?: string | null;
     };
 
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
@@ -29,6 +30,56 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
+
+    // Foolproof guard: require shipping deadline before moving past initial "Нове" stage (except "Скасовано")
+    const [{ data: stagesCheck }, { data: orderMeta }] = await Promise.all([
+      admin
+        .from('order_statuses')
+        .select('id, name, position')
+        .eq('org_id', orgId)
+        .order('position', { ascending: true }),
+      admin
+        .from('orders')
+        .select('id, deadline')
+        .eq('id', orderId)
+        .eq('org_id', orgId)
+        .maybeSingle(),
+    ]);
+
+    if (!orderMeta) {
+      return NextResponse.json(
+        { error: 'Замовлення не знайдено' },
+        { status: 404 }
+      );
+    }
+
+    const cleanDeadline = deadline?.trim() || null;
+    if (cleanDeadline) {
+      await admin
+        .from('orders')
+        .update({ deadline: cleanDeadline })
+        .eq('id', orderId)
+        .eq('org_id', orgId);
+    }
+
+    const targetStageCheck = (stagesCheck || []).find(
+      (s) => s.id === newStatusId
+    );
+    const effectiveDeadline = cleanDeadline || orderMeta.deadline;
+    if (
+      targetStageCheck &&
+      targetStageCheck.position > 0 &&
+      !/скасов/i.test(targetStageCheck.name) &&
+      !effectiveDeadline
+    ) {
+      return NextResponse.json(
+        {
+          error: `Вкажіть дедлайн відвантаження перед переведенням у «${targetStageCheck.name}»`,
+          code: 'DEADLINE_REQUIRED',
+        },
+        { status: 400 }
+      );
+    }
 
     let orderNumber: number | null = null;
     let finalStockDeducted = false;
