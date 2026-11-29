@@ -1784,30 +1784,31 @@ export default function OrderDetailClient({
             )}
           </div>
 
-          {/* 1-Click Payment to Cashflow */}
+          {/* 1-Click Payment to Cashflow (Neo-Bento Obsidian Tile) */}
           {canCashflow && (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <Wallet className="h-4 w-4 text-emerald-500" />
+            <div className="relative overflow-hidden rounded-3xl border border-slate-800/80 bg-[#0e1118] p-5 text-white shadow-[0_14px_36px_rgba(15,23,42,0.14)] dark:border-white/10 dark:bg-[#111521]">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-emerald-500/20 blur-2xl" />
+              <h2 className="relative flex items-center gap-2 text-sm font-bold text-white">
+                <Wallet className="h-4 w-4 text-emerald-400" />
                 Оплата в Касу
               </h2>
 
-              <div className="mt-3 space-y-1.5 text-xs">
+              <div className="relative mt-3.5 space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Сума замовлення:</span>
-                  <span className="font-semibold tabular-nums">
+                  <span className="text-slate-400">Сума замовлення:</span>
+                  <span className="font-mono font-semibold tabular-nums text-slate-200">
                     {totalAmount.toFixed(2)} {currencySymbol}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Сплачено:</span>
-                  <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  <span className="text-slate-400">Сплачено:</span>
+                  <span className="font-mono font-semibold tabular-nums text-emerald-400">
                     {totalPaid.toFixed(2)} {currencySymbol}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-slate-100 pt-1.5 dark:border-white/10">
-                  <span className="font-semibold">Залишок:</span>
-                  <span className="font-bold tabular-nums">
+                <div className="flex justify-between border-t border-white/10 pt-2">
+                  <span className="font-semibold text-slate-200">Залишок:</span>
+                  <span className="font-mono text-base font-extrabold tabular-nums text-white">
                     {remaining.toFixed(2)} {currencySymbol}
                   </span>
                 </div>
@@ -1818,7 +1819,7 @@ export default function OrderDetailClient({
                   type="button"
                   disabled={paying}
                   onClick={handleRecordPayment}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="relative mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3 text-xs font-bold text-slate-950 shadow-lg transition hover:bg-emerald-400 disabled:opacity-60"
                 >
                   {paying ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1828,7 +1829,7 @@ export default function OrderDetailClient({
                   Прийняти {remaining.toFixed(0)} {currencySymbol} в Касу
                 </button>
               ) : (
-                <div className="mt-4 rounded-xl bg-emerald-50 py-2 text-center text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <div className="relative mt-4 rounded-2xl bg-emerald-500/15 py-2.5 text-center text-xs font-bold text-emerald-300">
                   ✓ Повністю оплачено
                 </div>
               )}

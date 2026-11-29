@@ -3,13 +3,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f5f7fb;
-  --foreground: #0b0f19;
+  --background: #f2f4f8;
+  --foreground: #090d16;
   color-scheme: light;
 }
 
 .dark {
-  --background: #06070c;
+  --background: #06070b;
   --foreground: #f1f5f9;
   color-scheme: dark;
 }
@@ -26,26 +26,24 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Atmospheric mesh + micro-dot canvas */
+/* Neo-Bento Pro atmospheric canvas */
 .bg-dot-grid {
   background-color: var(--background);
   background-image:
-    radial-gradient(at 12% 8%, rgba(99, 102, 241, 0.09) 0px, transparent 42%),
-    radial-gradient(at 88% 12%, rgba(16, 185, 129, 0.08) 0px, transparent 38%),
-    radial-gradient(at 50% 95%, rgba(56, 189, 248, 0.07) 0px, transparent 45%),
-    radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 22px 22px;
+    radial-gradient(at 10% 6%, rgba(99, 102, 241, 0.08) 0px, transparent 40%),
+    radial-gradient(at 90% 10%, rgba(16, 185, 129, 0.07) 0px, transparent 36%),
+    radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
   background-attachment: fixed;
 }
 
 .dark .bg-dot-grid {
   background-color: var(--background);
   background-image:
-    radial-gradient(at 12% 8%, rgba(99, 102, 241, 0.14) 0px, transparent 45%),
-    radial-gradient(at 88% 12%, rgba(16, 185, 129, 0.11) 0px, transparent 40%),
-    radial-gradient(at 50% 95%, rgba(14, 165, 233, 0.09) 0px, transparent 48%),
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 22px 22px;
+    radial-gradient(at 10% 6%, rgba(99, 102, 241, 0.14) 0px, transparent 44%),
+    radial-gradient(at 90% 10%, rgba(16, 185, 129, 0.1) 0px, transparent 40%),
+    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
   background-attachment: fixed;
 }
 
@@ -58,7 +56,7 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.28);
+  background: rgba(100, 116, 139, 0.25);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {

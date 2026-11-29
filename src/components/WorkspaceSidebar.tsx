@@ -437,8 +437,8 @@ export default function WorkspaceSidebar({
         </div>
       )}
 
-      {/* Mobile Native-Style Bottom Tab Bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/70 bg-white/85 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-2xl dark:border-white/10 dark:bg-[#0c0f17]/90 lg:hidden">
+      {/* Mobile Native-Style Floating Bento Dock */}
+      <nav className="fixed inset-x-3 bottom-2.5 z-40 rounded-2xl border border-white/80 bg-white/85 px-1.5 pb-[env(safe-area-inset-bottom)] shadow-[0_12px_36px_rgba(15,23,42,0.12)] backdrop-blur-2xl dark:border-white/10 dark:bg-[#0e121b]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,0.6)] lg:hidden">
         <div className="flex h-16 items-center justify-around">
           {mobileTabs.map((t) => {
             const Icon = t.icon;
