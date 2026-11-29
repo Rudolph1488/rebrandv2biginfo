@@ -935,7 +935,7 @@ export default function OrderDetailClient({
         {/* LEFT 2 COLS: ITEMS + DELIVERY */}
         <form onSubmit={handleSaveOrder} className="space-y-6 lg:col-span-2">
           {/* Items */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+          <div className="ios-glass rounded-[26px] p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Позиції замовлення ({items.length})
@@ -1754,7 +1754,7 @@ export default function OrderDetailClient({
           </div>
 
           {/* Client Card */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+          <div className="ios-glass rounded-[26px] p-5">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Клієнт
             </h2>
@@ -1836,7 +1836,7 @@ export default function OrderDetailClient({
             </div>
           )}
           {/* Order Activity Timeline */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+          <div className="ios-glass rounded-[26px] p-5">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
               <History className="h-4 w-4 text-indigo-500" />
               Стрічка подій

@@ -1065,7 +1065,7 @@ export default function ProductsClient({
           </div>
 
           {/* DESKTOP TABLE */}
-          <div className="hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-white/10 dark:bg-[#0d1017] md:block">
+          <div className="ios-glass hidden overflow-hidden rounded-[26px] md:block">
             {filtered.length === 0 ? (
               <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
                 Позицій у цій папці поки немає. Додайте товар або оберіть іншу папку.
