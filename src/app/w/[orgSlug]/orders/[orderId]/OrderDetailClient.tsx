@@ -135,6 +135,7 @@ export default function OrderDetailClient({
 }) {
   const router = useRouter();
   const [order, setOrder] = useState<OrderRecord>(initialOrder);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(initialAuditLogs);
   const [brandings, setBrandings] =
     useState<OrderItemBrandingRecord[]>(initialBrandings);
   const [statusId, setStatusId] = useState(initialOrder.status_id || '');
@@ -376,6 +377,23 @@ export default function OrderDetailClient({
     if (data.stockDeducted) {
       setOrder((o) => ({ ...o, stock_deducted: true }));
     }
+    const stageName = statuses.find((s) => s.id === newStatusId)?.name;
+    setAuditLogs((prev) => [
+      {
+        id: `local-${Date.now()}`,
+        org_id: org.id,
+        user_id: null,
+        user_email: 'Ви (щойно)',
+        action: data.deductedNow
+          ? 'order.status_and_deduct'
+          : 'order.status_changed',
+        entity_type: 'order',
+        entity_id: order.id,
+        metadata: { stage_name: stageName },
+        created_at: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
     router.refresh();
   }
 
@@ -1804,42 +1822,98 @@ export default function OrderDetailClient({
               <History className="h-4 w-4 text-indigo-500" />
               Стрічка подій
             </h2>
-            {initialAuditLogs.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-400">
-                Подій по цьому замовленню поки немає.
-              </p>
-            ) : (
-              <div className="mt-3 space-y-2.5">
-                {initialAuditLogs.map((log) => {
-                  const labels: Record<string, string> = {
-                    'order.created': 'Створено замовлення',
-                    'order.updated': 'Оновлено позиції / дані',
-                    'order.status_changed': 'Змінено етап',
-                    'order.status_and_deduct': 'Змінено етап + списано склад',
-                    'production.start': 'Взято у виробництво',
-                    'production.pause': 'Пауза виробництва',
-                    'production.resume': 'Відновлено виробництво',
-                    'production.done': 'Виробництво завершено ✓',
-                    'production.reopen': 'Повернуто у виробництво',
-                    'packing.packed': 'Упаковано 📦',
-                  };
-                  return (
-                    <div
-                      key={log.id}
-                      className="border-l-2 border-indigo-200 pl-3 text-xs dark:border-indigo-500/30"
-                    >
-                      <p className="font-semibold text-slate-800 dark:text-slate-200">
-                        {labels[log.action] || log.action}
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        {log.user_email || 'Система'} •{' '}
-                        {new Date(log.created_at).toLocaleString('uk-UA')}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            {(() => {
+              const timeline = [...auditLogs];
+              if (!timeline.some((l) => l.action === 'order.created')) {
+                timeline.push({
+                  id: 'milestone-created',
+                  org_id: org.id,
+                  user_id: null,
+                  user_email: order.source_name || 'CRM',
+                  action: 'order.created',
+                  entity_type: 'order',
+                  entity_id: order.id,
+                  metadata: {},
+                  created_at: order.created_at,
+                });
+              }
+              if (
+                order.production_accepted_at &&
+                !timeline.some((l) => l.action === 'production.start')
+              ) {
+                timeline.push({
+                  id: 'milestone-prod-start',
+                  org_id: org.id,
+                  user_id: null,
+                  user_email: 'Виробництво',
+                  action: 'production.start',
+                  entity_type: 'order',
+                  entity_id: order.id,
+                  metadata: {},
+                  created_at: order.production_accepted_at,
+                });
+              }
+              if (
+                order.production_completed_at &&
+                !timeline.some((l) => l.action === 'production.done')
+              ) {
+                timeline.push({
+                  id: 'milestone-prod-done',
+                  org_id: org.id,
+                  user_id: null,
+                  user_email: 'Виробництво',
+                  action: 'production.done',
+                  entity_type: 'order',
+                  entity_id: order.id,
+                  metadata: {},
+                  created_at: order.production_completed_at,
+                });
+              }
+              timeline.sort(
+                (a, b) =>
+                  new Date(b.created_at).getTime() -
+                  new Date(a.created_at).getTime()
+              );
+
+              const labels: Record<string, string> = {
+                'order.created': 'Створено замовлення',
+                'order.updated': 'Оновлено позиції / дані',
+                'order.status_changed': 'Змінено етап',
+                'order.status_and_deduct': 'Змінено етап + списано склад',
+                'production.start': 'Взято у виробництво',
+                'production.pause': 'Пауза виробництва',
+                'production.resume': 'Відновлено виробництво',
+                'production.done': 'Виробництво завершено ✓',
+                'production.reopen': 'Повернуто у виробництво',
+                'packing.packed': 'Упаковано 📦',
+                'packing.shipped': 'Відправлено НП 🚚',
+              };
+
+              return (
+                <div className="mt-3 space-y-2.5">
+                  {timeline.map((log) => {
+                    const stageLabel =
+                      typeof log.metadata?.stage_name === 'string'
+                        ? ` → ${log.metadata.stage_name}`
+                        : '';
+                    return (
+                      <div
+                        key={log.id}
+                        className="border-l-2 border-indigo-200 pl-3 text-xs dark:border-indigo-500/30"
+                      >
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">
+                          {(labels[log.action] || log.action) + stageLabel}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {log.user_email || 'Система'} •{' '}
+                          {new Date(log.created_at).toLocaleString('uk-UA')}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
