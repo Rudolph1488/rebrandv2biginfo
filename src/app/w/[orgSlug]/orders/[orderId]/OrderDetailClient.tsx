@@ -780,8 +780,8 @@ export default function OrderDetailClient({
         <ArrowLeft className="h-3.5 w-3.5" /> Назад до замовлень
       </Link>
 
-      {/* Executive Header + Full-Width Segmented Pipeline */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-white/[0.08] dark:bg-[#0d1017]">
+      {/* iOS Liquid Glass Header + Full-Width Segmented Pipeline */}
+      <div className="ios-glass overflow-hidden rounded-[28px]">
         <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:px-7 sm:py-6">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -1784,31 +1784,31 @@ export default function OrderDetailClient({
             )}
           </div>
 
-          {/* 1-Click Payment to Cashflow (Neo-Bento Obsidian Tile) */}
+          {/* 1-Click Payment to Cashflow (iOS Glass Tile) */}
           {canCashflow && (
-            <div className="relative overflow-hidden rounded-3xl border border-slate-800/80 bg-[#0e1118] p-5 text-white shadow-[0_14px_36px_rgba(15,23,42,0.14)] dark:border-white/10 dark:bg-[#111521]">
-              <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-emerald-500/20 blur-2xl" />
-              <h2 className="relative flex items-center gap-2 text-sm font-bold text-white">
-                <Wallet className="h-4 w-4 text-emerald-400" />
+            <div className="ios-glass relative overflow-hidden rounded-[26px] p-5">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-emerald-400/25 blur-2xl" />
+              <h2 className="relative flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                <Wallet className="h-4 w-4 text-emerald-500" />
                 Оплата в Касу
               </h2>
 
               <div className="relative mt-3.5 space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Сума замовлення:</span>
-                  <span className="font-mono font-semibold tabular-nums text-slate-200">
+                  <span className="text-slate-500 dark:text-slate-400">Сума замовлення:</span>
+                  <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-200">
                     {totalAmount.toFixed(2)} {currencySymbol}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Сплачено:</span>
-                  <span className="font-mono font-semibold tabular-nums text-emerald-400">
+                  <span className="text-slate-500 dark:text-slate-400">Сплачено:</span>
+                  <span className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                     {totalPaid.toFixed(2)} {currencySymbol}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-white/10 pt-2">
-                  <span className="font-semibold text-slate-200">Залишок:</span>
-                  <span className="font-mono text-base font-extrabold tabular-nums text-white">
+                <div className="flex justify-between border-t border-slate-900/[0.06] pt-2 dark:border-white/10">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">Залишок:</span>
+                  <span className="font-mono text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
                     {remaining.toFixed(2)} {currencySymbol}
                   </span>
                 </div>
@@ -1819,7 +1819,7 @@ export default function OrderDetailClient({
                   type="button"
                   disabled={paying}
                   onClick={handleRecordPayment}
-                  className="relative mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3 text-xs font-bold text-slate-950 shadow-lg transition hover:bg-emerald-400 disabled:opacity-60"
+                  className="relative mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3 text-xs font-bold text-white shadow-[0_8px_20px_-4px_rgba(16,185,129,0.55)] transition hover:bg-emerald-600 active:scale-[0.98] disabled:opacity-60"
                 >
                   {paying ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1829,7 +1829,7 @@ export default function OrderDetailClient({
                   Прийняти {remaining.toFixed(0)} {currencySymbol} в Касу
                 </button>
               ) : (
-                <div className="relative mt-4 rounded-2xl bg-emerald-500/15 py-2.5 text-center text-xs font-bold text-emerald-300">
+                <div className="relative mt-4 rounded-2xl bg-emerald-500/15 py-2.5 text-center text-xs font-bold text-emerald-700 dark:text-emerald-300">
                   ✓ Повністю оплачено
                 </div>
               )}

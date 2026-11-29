@@ -241,7 +241,7 @@ export default function PackingClient({
             return (
               <div
                 key={o.id}
-                className="flex flex-col justify-between rounded-3xl border border-white/80 bg-white/85 p-5 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-md dark:border-white/[0.08] dark:bg-[#0d1017]/85"
+                className="ios-glass flex flex-col justify-between rounded-[28px] p-5 transition hover:-translate-y-0.5"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">

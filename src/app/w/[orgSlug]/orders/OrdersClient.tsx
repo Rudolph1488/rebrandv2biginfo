@@ -1057,7 +1057,7 @@ export default function OrdersClient({
                       setDraggedOrderId(null);
                     }
                   }}
-                  className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/80 bg-white/70 p-2.5 shadow-[0_4px_20px_rgba(15,23,42,0.03)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#0c0f17]/75"
+                  className="ios-glass flex min-w-0 flex-col overflow-hidden rounded-[26px] p-2.5"
                   style={{ borderTopWidth: '3px', borderTopColor: st.color }}
                 >
                   <div className="mb-3 flex items-center justify-between px-1">

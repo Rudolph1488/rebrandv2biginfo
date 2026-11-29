@@ -34,8 +34,8 @@ export default async function WorkspaceLayout({
         userEmail={user.email || ''}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Desktop Floating Glass Top Header */}
-        <header className="sticky top-3 z-30 mx-6 mt-3 hidden h-14 items-center justify-between rounded-2xl border border-white/70 bg-white/75 px-5 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#0d1017]/75 dark:shadow-[0_8px_32px_rgba(0,0,0,0.35)] lg:flex">
+        {/* Desktop Floating iOS Glass Header */}
+        <header className="ios-glass sticky top-3 z-30 mx-6 mt-3 hidden h-14 items-center justify-between rounded-2xl px-5 lg:flex">
           <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-2 rounded-full border border-slate-200/70 bg-white/90 px-3 py-1 font-bold text-slate-800 shadow-2xs dark:border-white/10 dark:bg-white/10 dark:text-slate-100">
               <span

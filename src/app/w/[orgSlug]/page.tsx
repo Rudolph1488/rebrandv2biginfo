@@ -96,21 +96,21 @@ export default async function WorkspaceDashboardPage({
     <div className="mx-auto max-w-7xl space-y-5">
       {/* Neo-Bento Row 1: Executive Dark Hero + 2x2 Action/KPI Tiles */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Executive Dark Obsidian Bento Hero */}
-        <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-800/80 bg-[#0e1118] p-6 text-white shadow-[0_20px_50px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-[#0f131d] sm:p-7 lg:col-span-7">
+        {/* iOS Glass Hero Bento */}
+        <div className="ios-glass relative flex flex-col justify-between overflow-hidden rounded-[28px] p-6 sm:p-7 lg:col-span-7">
           <div
             className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full opacity-25 blur-3xl"
             style={{ backgroundColor: org.primary_color }}
           />
-          <div className="pointer-events-none absolute -bottom-20 left-10 h-48 w-48 rounded-full bg-indigo-500/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 left-10 h-48 w-48 rounded-full bg-sky-400/20 blur-3xl" />
 
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-slate-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/60 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-slate-600 dark:border-white/10 dark:bg-white/[0.08] dark:text-slate-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]" />
                 Командний центр
               </span>
-              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
                 {org.name}
               </h1>
             </div>
@@ -118,7 +118,7 @@ export default async function WorkspaceDashboardPage({
             {(isAdmin || permissions.orders) && (
               <Link
                 href={`/w/${org.slug}/orders?new=1`}
-                className="inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
+                className="inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
                 style={{
                   backgroundColor: org.primary_color,
                   boxShadow: `0 10px 24px -6px ${org.primary_color}88`,
@@ -130,13 +130,13 @@ export default async function WorkspaceDashboardPage({
             )}
           </div>
 
-          <div className="relative mt-7 grid gap-4 border-t border-white/10 pt-5 sm:grid-cols-2">
+          <div className="relative mt-7 grid gap-4 border-t border-slate-900/[0.06] pt-5 dark:border-white/10 sm:grid-cols-2">
             <div>
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <TrendingUp className="h-3.5 w-3.5 text-emerald-400" />
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
                 Виручка (ост. 100 замовл.)
               </p>
-              <p className="mt-1.5 font-mono text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+              <p className="mt-1.5 font-mono text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
                 {totalRevenue.toLocaleString('uk-UA', {
                   maximumFractionDigits: 0,
                 })}{' '}
@@ -148,20 +148,20 @@ export default async function WorkspaceDashboardPage({
 
             {canViewCost && (
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Чиста маржа
                 </p>
                 <div className="mt-1.5 flex items-baseline gap-2.5">
-                  <p className="font-mono text-3xl font-extrabold tracking-tight text-emerald-400 sm:text-4xl">
+                  <p className="font-mono text-3xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400 sm:text-4xl">
                     +
                     {totalMargin.toLocaleString('uk-UA', {
                       maximumFractionDigits: 0,
                     })}{' '}
-                    <span className="text-xl font-bold text-emerald-500/80">
+                    <span className="text-xl font-bold text-emerald-600/70 dark:text-emerald-500/80">
                       {currencySymbol}
                     </span>
                   </p>
-                  <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-300">
+                  <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
                     {marginPct}%
                   </span>
                 </div>
@@ -170,11 +170,11 @@ export default async function WorkspaceDashboardPage({
           </div>
         </div>
 
-        {/* 2x2 Tactile Bento Tiles */}
+        {/* 2x2 Tactile iOS Glass Tiles */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-5">
           <Link
             href={`/w/${org.slug}/orders`}
-            className="group flex flex-col justify-between rounded-3xl border border-white/80 bg-white/85 p-5 shadow-[0_4px_20px_rgba(15,23,42,0.04)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-md dark:border-white/[0.08] dark:bg-[#0d1017]/90"
+            className="ios-glass group flex flex-col justify-between rounded-[26px] p-5 transition hover:-translate-y-0.5 active:scale-[0.98]"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
@@ -194,7 +194,7 @@ export default async function WorkspaceDashboardPage({
 
           <Link
             href={`/w/${org.slug}/clients`}
-            className="group flex flex-col justify-between rounded-3xl border border-white/80 bg-white/85 p-5 shadow-[0_4px_20px_rgba(15,23,42,0.04)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-md dark:border-white/[0.08] dark:bg-[#0d1017]/90"
+            className="ios-glass group flex flex-col justify-between rounded-[26px] p-5 transition hover:-translate-y-0.5 active:scale-[0.98]"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
@@ -214,7 +214,7 @@ export default async function WorkspaceDashboardPage({
 
           <Link
             href={`/w/${org.slug}/packing`}
-            className="group flex flex-col justify-between rounded-3xl border border-white/80 bg-white/85 p-5 shadow-[0_4px_20px_rgba(15,23,42,0.04)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-md dark:border-white/[0.08] dark:bg-[#0d1017]/90"
+            className="ios-glass group flex flex-col justify-between rounded-[26px] p-5 transition hover:-translate-y-0.5 active:scale-[0.98]"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
@@ -234,7 +234,7 @@ export default async function WorkspaceDashboardPage({
 
           <Link
             href={`/w/${org.slug}/warehouses`}
-            className="group flex flex-col justify-between rounded-3xl border border-white/80 bg-white/85 p-5 shadow-[0_4px_20px_rgba(15,23,42,0.04)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-md dark:border-white/[0.08] dark:bg-[#0d1017]/90"
+            className="ios-glass group flex flex-col justify-between rounded-[26px] p-5 transition hover:-translate-y-0.5 active:scale-[0.98]"
           >
             <div className="flex items-center justify-between">
               <span
@@ -306,7 +306,7 @@ export default async function WorkspaceDashboardPage({
 
       {/* Neo-Bento Row 2: Funnel + Clickable Recent Orders */}
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="rounded-3xl border border-white/80 bg-white/85 p-6 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#0d1017]/90 lg:col-span-5">
+        <div className="ios-glass rounded-[28px] p-6 lg:col-span-5">
           <div className="mb-5 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Воронка замовлень
@@ -359,7 +359,7 @@ export default async function WorkspaceDashboardPage({
           )}
         </div>
 
-        <div className="rounded-3xl border border-white/80 bg-white/85 p-6 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#0d1017]/90 lg:col-span-7">
+        <div className="ios-glass rounded-[28px] p-6 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Останні замовлення

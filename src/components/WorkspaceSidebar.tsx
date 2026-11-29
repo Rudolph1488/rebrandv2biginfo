@@ -207,17 +207,17 @@ export default function WorkspaceSidebar({
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col rounded-none border-r border-white/[0.08] bg-[#0b0d14] text-slate-300 shadow-2xl lg:rounded-3xl lg:border lg:shadow-[0_20px_50px_rgba(11,13,20,0.28)]">
+    <div className="ios-glass flex h-full flex-col rounded-none border-r lg:rounded-[28px]">
       {/* Workspace Switcher */}
-      <div className="relative border-b border-white/[0.08] p-3">
+      <div className="relative border-b border-slate-900/[0.06] p-3 dark:border-white/[0.08]">
         <button
           type="button"
           onClick={() => setSwitcherOpen(!switcherOpen)}
-          className="flex w-full items-center justify-between gap-2 rounded-2xl p-2 text-left transition hover:bg-white/[0.06]"
+          className="flex w-full items-center justify-between gap-2 rounded-2xl p-2 text-left transition hover:bg-white/60 dark:hover:bg-white/[0.08]"
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 text-xs font-extrabold text-white shadow-md"
+              className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/70 text-xs font-extrabold text-white shadow-md dark:border-white/15"
               style={{
                 backgroundColor: org.logo_url ? '#ffffff' : org.primary_color,
               }}
@@ -234,10 +234,10 @@ export default function WorkspaceSidebar({
               )}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold tracking-tight text-white">
+              <p className="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
                 {org.name}
               </p>
-              <p className="truncate text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              <p className="truncate text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
                 {role}
               </p>
             </div>
@@ -246,8 +246,8 @@ export default function WorkspaceSidebar({
         </button>
 
         {switcherOpen && (
-          <div className="absolute left-3 right-3 top-full z-50 mt-1.5 rounded-2xl border border-white/10 bg-[#141824] p-1.5 shadow-2xl">
-            <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="ios-glass absolute left-3 right-3 top-full z-50 mt-1.5 rounded-2xl p-1.5 shadow-2xl">
+            <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Ваші компанії
             </p>
             <div className="max-h-52 overflow-y-auto">
@@ -259,11 +259,11 @@ export default function WorkspaceSidebar({
                     setSwitcherOpen(false);
                     setMobileMenuOpen(false);
                   }}
-                  className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.08]"
+                  className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 hover:bg-white/70 dark:text-slate-200 dark:hover:bg-white/[0.08]"
                 >
                   <span className="truncate">{m.organization.name}</span>
                   {m.org_id === org.id && (
-                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
                   )}
                 </Link>
               ))}
@@ -275,7 +275,7 @@ export default function WorkspaceSidebar({
                   setSwitcherOpen(false);
                   setMobileMenuOpen(false);
                 }}
-                className="mt-1 flex items-center gap-1.5 border-t border-white/10 px-2.5 pt-2 pb-1 text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+                className="mt-1 flex items-center gap-1.5 border-t border-slate-900/[0.06] px-2.5 pt-2 pb-1 text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:border-white/10 dark:text-indigo-400"
               >
                 <Shield className="h-3.5 w-3.5" />
                 Панель Суперадміна
@@ -293,7 +293,7 @@ export default function WorkspaceSidebar({
 
           return (
             <div key={section.title}>
-              <p className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+              <p className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-500/80 dark:text-slate-400/70">
                 {section.title}
               </p>
               <div className="space-y-1">
@@ -311,15 +311,15 @@ export default function WorkspaceSidebar({
                       onClick={() => setMobileMenuOpen(false)}
                       className={`group relative flex items-center gap-2.5 rounded-2xl px-2.5 py-2 text-[13px] transition-all duration-200 ${
                         active
-                          ? 'bg-white/[0.11] font-bold text-white shadow-sm ring-1 ring-white/10'
-                          : 'font-medium text-slate-400 hover:bg-white/[0.05] hover:text-white'
+                          ? 'bg-white/85 font-bold text-slate-950 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-white dark:bg-white/[0.14] dark:text-white dark:ring-white/15'
+                          : 'font-medium text-slate-600 hover:bg-white/50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white'
                       }`}
                     >
                       <span
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-all duration-200 ${
                           active
                             ? 'text-white'
-                            : 'bg-white/[0.05] text-slate-400 group-hover:bg-white/10 group-hover:text-white'
+                            : 'bg-white/60 text-slate-500 group-hover:bg-white group-hover:text-slate-900 dark:bg-white/[0.06] dark:text-slate-400 dark:group-hover:bg-white/15 dark:group-hover:text-white'
                         }`}
                         style={
                           active
@@ -343,22 +343,22 @@ export default function WorkspaceSidebar({
       </nav>
 
       {/* Footer */}
-      <div className="border-t border-white/[0.08] p-3">
-        <div className="mb-2 flex items-center gap-2.5 rounded-2xl bg-white/[0.04] px-2.5 py-2">
+      <div className="border-t border-slate-900/[0.06] p-3 dark:border-white/[0.08]">
+        <div className="mb-2 flex items-center gap-2.5 rounded-2xl bg-white/55 px-2.5 py-2 dark:bg-white/[0.05]">
           <div
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
             style={{ backgroundColor: org.primary_color }}
           >
             {userEmail.slice(0, 1).toUpperCase()}
           </div>
-          <p className="truncate text-xs font-medium text-slate-300">
+          <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
             {userEmail}
           </p>
         </div>
         <button
           type="button"
           onClick={handleLogout}
-          className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
+          className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-white/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
         >
           <LogOut className="h-3.5 w-3.5" />
           Вийти з акаунта

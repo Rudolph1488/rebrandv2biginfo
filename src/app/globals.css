@@ -3,14 +3,14 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #eceef4;
-  --foreground: #090d16;
+  --background: #eaf0f8;
+  --foreground: #0b1120;
   color-scheme: light;
 }
 
 .dark {
-  --background: #06070b;
-  --foreground: #f1f5f9;
+  --background: #060811;
+  --foreground: #f8fafc;
   color-scheme: dark;
 }
 
@@ -22,29 +22,52 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "SF Pro Display", ui-sans-serif, system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Neo-Bento Pro atmospheric canvas */
+/* Apple iOS / macOS Sequoia vibrant mesh wallpaper behind frosted glass */
 .bg-dot-grid {
   background-color: var(--background);
   background-image:
-    radial-gradient(at 10% 6%, rgba(99, 102, 241, 0.08) 0px, transparent 40%),
-    radial-gradient(at 90% 10%, rgba(16, 185, 129, 0.07) 0px, transparent 36%),
-    radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
+    radial-gradient(at 8% 10%, rgba(99, 102, 241, 0.24) 0px, transparent 48%),
+    radial-gradient(at 88% 8%, rgba(16, 185, 129, 0.20) 0px, transparent 44%),
+    radial-gradient(at 78% 82%, rgba(56, 189, 248, 0.22) 0px, transparent 48%),
+    radial-gradient(at 18% 85%, rgba(244, 114, 182, 0.16) 0px, transparent 45%);
+  background-size: 100% 100%;
   background-attachment: fixed;
 }
 
 .dark .bg-dot-grid {
   background-color: var(--background);
   background-image:
-    radial-gradient(at 10% 6%, rgba(99, 102, 241, 0.14) 0px, transparent 44%),
-    radial-gradient(at 90% 10%, rgba(16, 185, 129, 0.1) 0px, transparent 40%),
-    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
+    radial-gradient(at 10% 10%, rgba(99, 102, 241, 0.26) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(16, 185, 129, 0.18) 0px, transparent 44%),
+    radial-gradient(at 75% 85%, rgba(14, 165, 233, 0.20) 0px, transparent 48%),
+    radial-gradient(at 15% 82%, rgba(168, 85, 247, 0.16) 0px, transparent 45%);
+  background-size: 100% 100%;
   background-attachment: fixed;
+}
+
+/* Reusable iOS Liquid Glass surface */
+.ios-glass {
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 10px 36px -6px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .ios-glass {
+  background: rgba(19, 24, 38, 0.56);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 14px 40px -8px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 /* Sleek modern scrollbar */
@@ -56,7 +79,7 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.25);
+  background: rgba(100, 116, 139, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {

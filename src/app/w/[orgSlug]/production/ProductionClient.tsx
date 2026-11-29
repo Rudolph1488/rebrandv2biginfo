@@ -356,12 +356,12 @@ export default function ProductionClient({
             return (
               <div
                 key={o.id}
-                className={`flex flex-col justify-between rounded-3xl border bg-white/90 p-5 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#0d1017]/90 ${
+                className={`ios-glass flex flex-col justify-between rounded-[28px] p-5 transition hover:-translate-y-0.5 ${
                   isOverdue
-                    ? 'border-red-300 dark:border-red-500/35'
+                    ? 'ring-2 ring-red-400/60 dark:ring-red-500/40'
                     : isToday
-                      ? 'border-amber-300 dark:border-amber-500/35'
-                      : 'border-white/80 dark:border-white/[0.08]'
+                      ? 'ring-2 ring-amber-400/60 dark:ring-amber-500/40'
+                      : ''
                 }`}
               >
                 <div>
