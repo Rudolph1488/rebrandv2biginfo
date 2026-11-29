@@ -154,7 +154,7 @@ export async function POST(request: Request) {
         title: `✅ Вироблено замовлення #${order.order_number}`,
         body: 'Готово до пакування та відправки',
         url: membership?.organization?.slug
-          ? `/w/${membership.organization.slug}/orders/${order.id}`
+          ? `/w/${membership.organization.slug}/packing`
           : '/',
       });
     }

@@ -8,6 +8,7 @@ import { compressMockupToWebp } from '@/lib/compressImage';
 import { calculateDtfNesting } from '@/lib/dtfCalculator';
 import { recordClientAuditLog } from '@/lib/clientAudit';
 import type {
+  AuditLogRecord,
   BrandingMethod,
   BrandingMode,
   CashflowRecord,
@@ -36,6 +37,9 @@ import {
   CalendarDays,
   ImagePlus,
   X,
+  ArrowRight,
+  History,
+  PackageCheck,
 } from 'lucide-react';
 
 interface DtfZoneDraft {
@@ -99,6 +103,7 @@ export default function OrderDetailClient({
   printZones = [],
   warehouses,
   initialPayments,
+  initialAuditLogs = [],
   canViewCost,
   canCashflow,
   canDelete,
@@ -122,6 +127,7 @@ export default function OrderDetailClient({
   printZones?: PrintZoneRecord[];
   warehouses: Array<{ id: string; name: string; is_default: boolean }>;
   initialPayments: CashflowRecord[];
+  initialAuditLogs?: AuditLogRecord[];
   canViewCost: boolean;
   canCashflow: boolean;
   canDelete: boolean;
@@ -733,51 +739,133 @@ export default function OrderDetailClient({
         <ArrowLeft className="h-3.5 w-3.5" /> Назад до замовлень
       </Link>
 
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0d1017] sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-mono text-2xl font-bold text-slate-900 dark:text-white">
-              Замовлення #{order.order_number}
-            </h1>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
-              {order.source_name}
-            </span>
-            {order.stock_deducted && (
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-                Списано зі складу
+      {/* Header + Bitrix-style Stage Stepper */}
+      <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#0d1017] sm:p-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-mono text-2xl font-bold text-slate-900 dark:text-white">
+                Замовлення #{order.order_number}
+              </h1>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                {order.source_name}
               </span>
+              {order.stock_deducted && (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                  Списано зі складу
+                </span>
+              )}
+              {order.production_status === 'done' && (
+                <Link
+                  href={`/w/${org.slug}/packing`}
+                  className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300"
+                >
+                  <PackageCheck className="h-3 w-3" /> Вироблено → Пакування
+                </Link>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-slate-400">
+              Створено {new Date(order.created_at).toLocaleString('uk-UA')}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(() => {
+              const currIdx = statuses.findIndex((s) => s.id === statusId);
+              const nextStage =
+                currIdx >= 0 && currIdx + 1 < statuses.length
+                  ? statuses[currIdx + 1]
+                  : null;
+              if (!nextStage) return null;
+              const label =
+                currIdx === 0
+                  ? `Підтвердити → ${nextStage.name}`
+                  : /пакув|упаков/i.test(nextStage.name)
+                    ? `На пакування → ${nextStage.name}`
+                    : /відправ|ттн|нп/i.test(nextStage.name)
+                      ? `Відправити → ${nextStage.name}`
+                      : nextStage.is_final
+                        ? `Завершити → ${nextStage.name}`
+                        : `Далі → ${nextStage.name}`;
+              return (
+                <button
+                  type="button"
+                  onClick={() => handleStatusChange(nextStage.id)}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-90"
+                  style={{ backgroundColor: org.primary_color }}
+                >
+                  {label}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              );
+            })()}
+
+            <select
+              value={statusId}
+              onChange={(e) => handleStatusChange(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 dark:border-white/10 dark:bg-[#131722] dark:text-white"
+            >
+              {statuses.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name}
+                </option>
+              ))}
+            </select>
+
+            {canDelete && (
+              <button
+                type="button"
+                onClick={handleDeleteOrder}
+                className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-white/10 dark:hover:bg-red-500/10"
+                title="Видалити замовлення"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-400">
-            Створено {new Date(order.created_at).toLocaleString('uk-UA')}
-          </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <select
-            value={statusId}
-            onChange={(e) => handleStatusChange(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-white"
-          >
-            {statuses.map((st) => (
-              <option key={st.id} value={st.id}>
-                {st.name}
-              </option>
-            ))}
-          </select>
-
-          {canDelete && (
-            <button
-              type="button"
-              onClick={handleDeleteOrder}
-              className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-white/10 dark:hover:bg-red-500/10"
-              title="Видалити замовлення"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        {/* Bitrix-style Horizontal Stage Progress Bar */}
+        {statuses.length > 0 && (() => {
+          const currIdx = statuses.findIndex((s) => s.id === statusId);
+          return (
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {statuses.map((st, idx) => {
+                const isDone = currIdx > idx;
+                const isCurrent = currIdx === idx;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => handleStatusChange(st.id)}
+                    className={`flex min-w-[110px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      isCurrent
+                        ? 'border-transparent text-white shadow-xs'
+                        : isDone
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-400'
+                    }`}
+                    style={
+                      isCurrent
+                        ? { backgroundColor: st.color || org.primary_color }
+                        : undefined
+                    }
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: isCurrent
+                          ? '#ffffff'
+                          : st.color || '#94a3b8',
+                      }}
+                    />
+                    <span className="truncate">{st.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
 
       {errorMsg && (
@@ -1689,6 +1777,49 @@ export default function OrderDetailClient({
               )}
             </div>
           )}
+          {/* Order Activity Timeline */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+              <History className="h-4 w-4 text-indigo-500" />
+              Стрічка подій
+            </h2>
+            {initialAuditLogs.length === 0 ? (
+              <p className="mt-3 text-xs text-slate-400">
+                Подій по цьому замовленню поки немає.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-2.5">
+                {initialAuditLogs.map((log) => {
+                  const labels: Record<string, string> = {
+                    'order.created': 'Створено замовлення',
+                    'order.updated': 'Оновлено позиції / дані',
+                    'order.status_changed': 'Змінено етап',
+                    'order.status_and_deduct': 'Змінено етап + списано склад',
+                    'production.start': 'Взято у виробництво',
+                    'production.pause': 'Пауза виробництва',
+                    'production.resume': 'Відновлено виробництво',
+                    'production.done': 'Виробництво завершено ✓',
+                    'production.reopen': 'Повернуто у виробництво',
+                    'packing.packed': 'Упаковано 📦',
+                  };
+                  return (
+                    <div
+                      key={log.id}
+                      className="border-l-2 border-indigo-200 pl-3 text-xs dark:border-indigo-500/30"
+                    >
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">
+                        {labels[log.action] || log.action}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {log.user_email || 'Система'} •{' '}
+                        {new Date(log.created_at).toLocaleString('uk-UA')}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

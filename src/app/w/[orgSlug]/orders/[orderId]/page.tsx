@@ -3,6 +3,7 @@ import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import OrderDetailClient from './OrderDetailClient';
 import type {
+  AuditLogRecord,
   CashflowRecord,
   OrderItemBrandingRecord,
   OrderRecord,
@@ -29,7 +30,7 @@ export default async function OrderDetailPage({
   const canCashflow = isAdmin || permissions.cashflow;
   const supabase = await createClient();
 
-  const [orderRes, itemsRes, statusesRes, productsRes, warehousesRes, cashRes, categoriesRes, printOptsRes, printZonesRes] =
+  const [orderRes, itemsRes, statusesRes, productsRes, warehousesRes, cashRes, categoriesRes, printOptsRes, printZonesRes, auditRes] =
     await Promise.all([
       supabase
         .from('orders')
@@ -96,6 +97,13 @@ export default async function OrderDetailPage({
         .eq('org_id', org.id)
         .eq('is_active', true)
         .order('position', { ascending: true }),
+      supabase
+        .from('audit_logs')
+        .select('id, org_id, user_id, user_email, action, entity_type, entity_id, metadata, created_at')
+        .eq('org_id', org.id)
+        .eq('entity_id', orderId)
+        .order('created_at', { ascending: false })
+        .limit(25),
     ]);
 
   if (!orderRes.data) {
@@ -141,6 +149,7 @@ export default async function OrderDetailPage({
       }
       warehouses={(warehousesRes.data || []) as Array<{ id: string; name: string; is_default: boolean }>}
       initialPayments={(cashRes.data || []) as CashflowRecord[]}
+      initialAuditLogs={(auditRes.data || []) as unknown as AuditLogRecord[]}
       canViewCost={canViewCost}
       canCashflow={canCashflow}
       canDelete={isAdmin}

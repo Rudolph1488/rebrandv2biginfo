@@ -26,6 +26,7 @@ import {
   BookOpen,
   CalendarDays,
   Factory,
+  PackageCheck,
 } from 'lucide-react';
 
 interface Props {
@@ -91,6 +92,16 @@ export default function WorkspaceSidebar({
           icon: Factory,
           visible:
             isAdmin ||
+            Boolean(permissions.production) ||
+            role === 'producer',
+        },
+        {
+          label: 'Пакування',
+          href: `${base}/packing`,
+          icon: PackageCheck,
+          visible:
+            isAdmin ||
+            permissions.orders ||
             Boolean(permissions.production) ||
             role === 'producer',
         },
