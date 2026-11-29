@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { PwaRegister } from "@/components/PwaRegister";
+import { PwaSplashScreen } from "@/components/PwaSplashScreen";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,8 +20,9 @@ export const metadata: Metadata = {
   description: "Мультитенантна CRM-система для управління бізнесом",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "CENTRUM CRM",
+    startupImage: ["/apple-splash.png"],
   },
   icons: {
     icon: "/android-chrome-192x192.png",
@@ -29,7 +31,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090b10",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#dfe9f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#060813" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
@@ -54,8 +59,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-full flex flex-col bg-[#f8f9fb] text-slate-900 dark:bg-[#090b10] dark:text-slate-100">
+      <body className="min-h-full flex flex-col bg-[#dfe9f7] text-slate-900 dark:bg-[#060813] dark:text-slate-100">
         <PwaRegister />
+        <PwaSplashScreen />
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

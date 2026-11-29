@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Мультитенантна CRM-система для управління бізнесом',
     start_url: '/',
     display: 'standalone',
-    background_color: '#090b10',
-    theme_color: '#090b10',
+    background_color: '#dfe9f7',
+    theme_color: '#dfe9f7',
     orientation: 'portrait-primary',
     icons: [
       {
