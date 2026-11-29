@@ -57,7 +57,8 @@ export async function POST(request: Request) {
     let targetStage =
       action === 'ship'
         ? stageList.find((s) => /відправ|ттн|нп/i.test(s.name))
-        : stageList.find((s) => /пакув|упаков/i.test(s.name));
+        : stageList.find((s) => /^упакован/i.test(s.name.trim())) ||
+          stageList.find((s) => /упаков/i.test(s.name));
 
     if (!targetStage) {
       const currIdx = stageList.findIndex((s) => s.id === order.status_id);

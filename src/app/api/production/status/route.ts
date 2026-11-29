@@ -113,6 +113,20 @@ export async function POST(request: Request) {
       patch.production_status = 'in_progress';
       patch.production_timer_started_at = now;
     } else if (action === 'done') {
+      const { data: stages } = await admin
+        .from('order_statuses')
+        .select('id, name, is_final')
+        .eq('org_id', orgId)
+        .order('position', { ascending: true });
+
+      const packingQueueStage = (stages || []).find(
+        (s) => !s.is_final && /на пакув|очікує пакув/i.test(s.name)
+      );
+      if (packingQueueStage) {
+        nextStatusId = packingQueueStage.id;
+        patch.status_id = packingQueueStage.id;
+      }
+
       nextProductionStatus = 'done';
       nextElapsed = prevElapsed + activeDelta;
       nextTimerStartedAt = null;

@@ -54,7 +54,7 @@ export default function PackingClient({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const packedStageIds = new Set(
-    statuses.filter((s) => /пакув|упаков/i.test(s.name)).map((s) => s.id)
+    statuses.filter((s) => /^упакован/i.test(s.name.trim())).map((s) => s.id)
   );
   const statusMap = new Map(statuses.map((s) => [s.id, s]));
 
