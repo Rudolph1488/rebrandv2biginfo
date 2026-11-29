@@ -734,10 +734,10 @@ export default function OrdersClient({
       prev.map((o) =>
         o.id === orderId
           ? {
-              ...o,
-              status_id: newStatusId,
-              deadline: deadlineOverride ?? o.deadline,
-            }
+            ...o,
+            status_id: newStatusId,
+            deadline: deadlineOverride ?? o.deadline,
+          }
           : o
       )
     );
@@ -1057,7 +1057,8 @@ export default function OrdersClient({
                       setDraggedOrderId(null);
                     }
                   }}
-                  className="flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white/70 p-2.5 backdrop-blur-sm dark:border-white/10 dark:bg-white/[0.03]"
+                  className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/80 bg-white/70 p-2.5 shadow-[0_4px_20px_rgba(15,23,42,0.03)] backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#0c0f17]/75"
+                  style={{ borderTopWidth: '3px', borderTopColor: st.color }}
                 >
                   <div className="mb-3 flex items-center justify-between px-1">
                     <div className="flex min-w-0 items-center gap-1.5">
@@ -2375,9 +2376,8 @@ export default function OrdersClient({
                       needsDeadline ? modalDeadline : undefined
                     )
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                    isCancelTarget ? 'bg-red-600 hover:bg-red-700' : ''
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${isCancelTarget ? 'bg-red-600 hover:bg-red-700' : ''
+                    }`}
                   style={
                     isCancelTarget
                       ? undefined

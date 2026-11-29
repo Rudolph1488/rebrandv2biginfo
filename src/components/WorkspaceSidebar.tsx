@@ -207,7 +207,7 @@ export default function WorkspaceSidebar({
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col rounded-none border-r border-slate-200/80 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-[#0d1017]/95 lg:rounded-2xl lg:border lg:shadow-sm">
+    <div className="flex h-full flex-col rounded-none border-r border-white/70 bg-white/80 backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#0c0f17]/85 lg:rounded-3xl lg:border lg:shadow-[0_8px_32px_rgba(15,23,42,0.05)] dark:lg:shadow-[0_16px_48px_rgba(0,0,0,0.45)]">
       {/* Workspace Switcher */}
       <div className="relative border-b border-slate-100 p-3 dark:border-white/10">
         <button
@@ -309,23 +309,30 @@ export default function WorkspaceSidebar({
                       key={item.href}
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`group relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] transition-all ${
+                      className={`group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-all duration-200 ${
                         active
-                          ? 'bg-slate-900/[0.05] font-semibold text-slate-950 dark:bg-white/10 dark:text-white'
-                          : 'font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white'
+                          ? 'bg-white font-semibold text-slate-950 shadow-[0_1px_3px_rgba(15,23,42,0.07)] ring-1 ring-slate-200/70 dark:bg-white/[0.08] dark:text-white dark:ring-white/10'
+                          : 'font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.04] dark:hover:text-white'
                       }`}
                     >
-                      {active && (
-                        <span
-                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full"
-                          style={{ backgroundColor: org.primary_color }}
-                        />
-                      )}
-                      <Icon
-                        className="h-4 w-4 shrink-0 transition-transform group-hover:scale-105"
-                        style={active ? { color: org.primary_color } : undefined}
-                      />
-                      {item.label}
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-all duration-200 ${
+                          active
+                            ? 'text-white shadow-xs'
+                            : 'bg-slate-100/70 text-slate-500 group-hover:bg-slate-200/70 group-hover:text-slate-800 dark:bg-white/[0.05] dark:text-slate-400 dark:group-hover:bg-white/10 dark:group-hover:text-white'
+                        }`}
+                        style={
+                          active
+                            ? {
+                                backgroundColor: org.primary_color,
+                                boxShadow: `0 4px 12px -2px ${org.primary_color}66`,
+                              }
+                            : undefined
+                        }
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="truncate">{item.label}</span>
                     </Link>
                   );
                 })}
@@ -431,7 +438,7 @@ export default function WorkspaceSidebar({
       )}
 
       {/* Mobile Native-Style Bottom Tab Bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/90 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl dark:border-white/10 dark:bg-[#0d1017]/90 lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/70 bg-white/85 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-2xl dark:border-white/10 dark:bg-[#0c0f17]/90 lg:hidden">
         <div className="flex h-16 items-center justify-around">
           {mobileTabs.map((t) => {
             const Icon = t.icon;

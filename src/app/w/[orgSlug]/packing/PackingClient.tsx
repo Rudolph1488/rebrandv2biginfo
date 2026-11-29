@@ -123,20 +123,90 @@ export default function PackingClient({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            <PackageCheck
-              className="h-6 w-6"
-              style={{ color: org.primary_color }}
-            />
-            Пакування та відправка
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Перевірка комплектації вироблених замовлень і передача на відправку
-          </p>
+    <div className="mx-auto max-w-7xl space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-3.5">
+          <div
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-md"
+            style={{
+              backgroundColor: org.primary_color,
+              boxShadow: `0 10px 25px -5px ${org.primary_color}66`,
+            }}
+          >
+            <PackageCheck className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Пакування та відправка
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Перевірка комплектації вироблених замовлень і передача на відправку
+            </p>
+          </div>
         </div>
+      </div>
+
+      {/* 3 Interactive KPI Tiles */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[
+          {
+            key: 'ready' as const,
+            label: 'Готові до пакування',
+            count: readyOrders.length,
+            accent: '#6366f1',
+            hint: 'Вироблені, чекають перевірки',
+          },
+          {
+            key: 'packed' as const,
+            label: 'Упаковано',
+            count: packedOrders.length,
+            accent: '#10b981',
+            hint: 'Готові до відправки НП',
+          },
+          {
+            key: 'in_work' as const,
+            label: 'Ще в роботі',
+            count: inWorkOrders.length,
+            accent: '#f59e0b',
+            hint: 'Виробництво триває',
+          },
+        ].map((tile) => {
+          const active = tab === tile.key;
+          return (
+            <button
+              key={tile.key}
+              type="button"
+              onClick={() => setTab(tile.key)}
+              className={`group flex items-center justify-between rounded-2xl border p-4 text-left transition-all ${
+                active
+                  ? 'border-transparent bg-white shadow-[0_8px_28px_rgba(15,23,42,0.06)] ring-2 dark:bg-[#111622]'
+                  : 'border-white/70 bg-white/70 hover:bg-white dark:border-white/[0.08] dark:bg-[#0d1017]/80 dark:hover:bg-[#111622]'
+              }`}
+              style={
+                active
+                  ? ({ '--tw-ring-color': tile.accent } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              <div>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {tile.label}
+                </p>
+                <p className="mt-1 font-mono text-2xl font-extrabold text-slate-900 dark:text-white">
+                  {tile.count}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400">{tile.hint}</p>
+              </div>
+              <span
+                className="h-3 w-3 rounded-full transition-transform group-hover:scale-125"
+                style={{
+                  backgroundColor: tile.accent,
+                  boxShadow: `0 0 12px ${tile.accent}88`,
+                }}
+              />
+            </button>
+          );
+        })}
       </div>
 
       {errorMsg && (
@@ -145,43 +215,6 @@ export default function PackingClient({
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-white/5 sm:w-fit">
-        <button
-          type="button"
-          onClick={() => setTab('ready')}
-          className={`flex-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:flex-none ${
-            tab === 'ready'
-              ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/10 dark:text-white'
-              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-          }`}
-        >
-          Готові до пакування ({readyOrders.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('packed')}
-          className={`flex-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:flex-none ${
-            tab === 'packed'
-              ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/10 dark:text-white'
-              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-          }`}
-        >
-          Упаковано ({packedOrders.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('in_work')}
-          className={`flex-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:flex-none ${
-            tab === 'in_work'
-              ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/10 dark:text-white'
-              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-          }`}
-        >
-          Ще в роботі ({inWorkOrders.length})
-        </button>
-      </div>
-
       <div className="relative max-w-md">
         <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
@@ -189,16 +222,16 @@ export default function PackingClient({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Пошук за № замовлення, клієнтом, ТТН..."
-          className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-[#0d1017] dark:text-white"
+          className="w-full rounded-xl border border-white/80 bg-white/85 py-2.5 pl-10 pr-4 text-sm text-slate-900 shadow-2xs backdrop-blur-xl outline-none focus:border-slate-400 dark:border-white/10 dark:bg-[#0d1017]/90 dark:text-white"
         />
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-400">
+        <div className="rounded-3xl border border-dashed border-slate-200 bg-white/75 p-12 text-center text-sm text-slate-500 backdrop-blur-xl dark:border-white/10 dark:bg-[#0d1017]/75 dark:text-slate-400">
           У цій вкладці замовлень немає.
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((o) => {
             const st = o.status_id ? statusMap.get(o.status_id) : null;
             const allChecked =
@@ -208,7 +241,7 @@ export default function PackingClient({
             return (
               <div
                 key={o.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]"
+                className="flex flex-col justify-between rounded-3xl border border-white/80 bg-white/85 p-5 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-md dark:border-white/[0.08] dark:bg-[#0d1017]/85"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">

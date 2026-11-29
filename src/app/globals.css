@@ -3,13 +3,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f4f5f8;
+  --background: #f5f7fb;
   --foreground: #0b0f19;
   color-scheme: light;
 }
 
 .dark {
-  --background: #07080d;
+  --background: #06070c;
   --foreground: #f1f5f9;
   color-scheme: dark;
 }
@@ -26,14 +26,43 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Subtle dot-grid background for progressive SaaS depth */
+/* Atmospheric mesh + micro-dot canvas */
 .bg-dot-grid {
-  background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(at 12% 8%, rgba(99, 102, 241, 0.09) 0px, transparent 42%),
+    radial-gradient(at 88% 12%, rgba(16, 185, 129, 0.08) 0px, transparent 38%),
+    radial-gradient(at 50% 95%, rgba(56, 189, 248, 0.07) 0px, transparent 45%),
+    radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 22px 22px;
+  background-attachment: fixed;
 }
+
 .dark .bg-dot-grid {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(at 12% 8%, rgba(99, 102, 241, 0.14) 0px, transparent 45%),
+    radial-gradient(at 88% 12%, rgba(16, 185, 129, 0.11) 0px, transparent 40%),
+    radial-gradient(at 50% 95%, rgba(14, 165, 233, 0.09) 0px, transparent 48%),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 22px 22px;
+  background-attachment: fixed;
+}
+
+/* Sleek modern scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
 }
 
 /* Hide scrollbars cleanly on horizontal mobile pill strips */

@@ -34,26 +34,37 @@ export default async function WorkspaceLayout({
       />
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Desktop Floating Glass Top Header */}
-        <header className="sticky top-3 z-30 mx-6 mt-3 hidden h-14 items-center justify-between rounded-2xl border border-slate-200/80 bg-white/80 px-5 shadow-2xs backdrop-blur-xl dark:border-white/10 dark:bg-[#0d1017]/80 lg:flex">
-          <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-800 dark:bg-white/10 dark:text-slate-200">
-              <Sparkles
-                className="h-3 w-3"
-                style={{ color: org.primary_color }}
-              />
+        <header className="sticky top-3 z-30 mx-6 mt-3 hidden h-14 items-center justify-between rounded-2xl border border-white/70 bg-white/75 px-5 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#0d1017]/75 dark:shadow-[0_8px_32px_rgba(0,0,0,0.35)] lg:flex">
+          <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200/70 bg-white/90 px-3 py-1 font-bold text-slate-800 shadow-2xs dark:border-white/10 dark:bg-white/10 dark:text-slate-100">
+              <span
+                className="flex h-4 w-4 items-center justify-center rounded-full"
+                style={{ backgroundColor: `${org.primary_color}20` }}
+              >
+                <Sparkles
+                  className="h-2.5 w-2.5"
+                  style={{ color: org.primary_color }}
+                />
+              </span>
               {org.name}
             </span>
-            <span className="text-slate-300 dark:text-white/20">/</span>
-            <span className="font-medium">CENTRUM OS</span>
+            <span className="text-slate-300 dark:text-white/15">/</span>
+            <span className="inline-flex items-center gap-1.5 font-semibold tracking-wider text-slate-400 dark:text-slate-500">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+              CENTRUM OS
+            </span>
           </div>
 
           <div className="flex items-center gap-2.5">
             <ThemeToggle />
             {(isAdmin || permissions.orders) && (
               <Link
-                href={`/w/${org.slug}/orders`}
-                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:opacity-90"
-                style={{ backgroundColor: org.primary_color }}
+                href={`/w/${org.slug}/orders?new=1`}
+                className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
+                style={{
+                  backgroundColor: org.primary_color,
+                  boxShadow: `0 6px 20px -4px ${org.primary_color}66`,
+                }}
               >
                 <Plus className="h-3.5 w-3.5" />
                 Нове замовлення
