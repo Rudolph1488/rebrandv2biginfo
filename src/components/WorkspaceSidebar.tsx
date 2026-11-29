@@ -217,9 +217,9 @@ export default function WorkspaceSidebar({
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/70 text-xs font-extrabold text-white shadow-md dark:border-white/15"
+              className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-xs font-extrabold text-white shadow-md"
               style={{
-                backgroundColor: org.logo_url ? '#ffffff' : org.primary_color,
+                backgroundColor: org.logo_url ? 'transparent' : org.primary_color,
               }}
             >
               {org.logo_url ? (
@@ -227,7 +227,7 @@ export default function WorkspaceSidebar({
                 <img
                   src={org.logo_url}
                   alt={org.name}
-                  className="h-full w-full object-contain p-0.5"
+                  className="h-full w-full object-cover"
                 />
               ) : (
                 org.name.slice(0, 1).toUpperCase()
@@ -380,7 +380,7 @@ export default function WorkspaceSidebar({
             <div
               className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs font-bold text-white shadow-xs"
               style={{
-                backgroundColor: org.logo_url ? '#ffffff' : org.primary_color,
+                backgroundColor: org.logo_url ? 'transparent' : org.primary_color,
               }}
             >
               {org.logo_url ? (
@@ -388,7 +388,7 @@ export default function WorkspaceSidebar({
                 <img
                   src={org.logo_url}
                   alt={org.name}
-                  className="h-full w-full object-contain p-0.5"
+                  className="h-full w-full object-cover"
                 />
               ) : (
                 org.name.slice(0, 1).toUpperCase()
