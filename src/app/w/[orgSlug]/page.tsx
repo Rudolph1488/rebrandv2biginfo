@@ -3,6 +3,10 @@ import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import {
+  HeroRevenueChart,
+  type DailyMetricPoint,
+} from '@/components/HeroRevenueChart';
+import {
   TrendingUp,
   ShoppingBag,
   Users,
@@ -44,33 +48,78 @@ export default async function WorkspaceDashboardPage({
   const currencySymbol =
     org.currency === 'USD' ? '$' : org.currency === 'EUR' ? '€' : '₴';
 
-  const [ordersRes, clientsRes, statusesRes, stockRes] = await Promise.all([
-    supabase
-      .from('orders')
-      .select(
-        'id, order_number, status_id, total_amount, total_cost, source_name, production_status, created_at, client:clients(contact_person)'
-      )
-      .eq('org_id', org.id)
-      .order('created_at', { ascending: false })
-      .limit(100),
-    supabase
-      .from('clients')
-      .select('id', { count: 'exact', head: true })
-      .eq('org_id', org.id),
-    supabase
-      .from('order_statuses')
-      .select('id, name, color, is_final, position')
-      .eq('org_id', org.id)
-      .order('position', { ascending: true }),
-    supabase
-      .from('warehouse_stock')
-      .select('id, quantity, min_quantity, product:products(name)')
-      .eq('org_id', org.id),
-  ]);
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
+  thirtyDaysAgo.setHours(0, 0, 0, 0);
+
+  const [ordersRes, clientsRes, statusesRes, stockRes, chartOrdersRes] =
+    await Promise.all([
+      supabase
+        .from('orders')
+        .select(
+          'id, order_number, status_id, total_amount, total_cost, source_name, production_status, created_at, client:clients(contact_person)'
+        )
+        .eq('org_id', org.id)
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('clients')
+        .select('id', { count: 'exact', head: true })
+        .eq('org_id', org.id),
+      supabase
+        .from('order_statuses')
+        .select('id, name, color, is_final, position')
+        .eq('org_id', org.id)
+        .order('position', { ascending: true }),
+      supabase
+        .from('warehouse_stock')
+        .select('id, quantity, min_quantity, product:products(name)')
+        .eq('org_id', org.id),
+      supabase
+        .from('orders')
+        .select('created_at, total_amount, total_cost')
+        .eq('org_id', org.id)
+        .gte('created_at', thirtyDaysAgo.toISOString()),
+    ]);
 
   const orders = ordersRes.data || [];
   const statuses = statusesRes.data || [];
   const stockRows = stockRes.data || [];
+  const chartOrders = chartOrdersRes.data || [];
+
+  const dailyBuckets = new Map<
+    string,
+    { revenue: number; margin: number; count: number }
+  >();
+  for (const ord of chartOrders) {
+    const key = new Date(ord.created_at).toISOString().slice(0, 10);
+    const prev = dailyBuckets.get(key) || { revenue: 0, margin: 0, count: 0 };
+    const amt = Number(ord.total_amount || 0);
+    const cost = Number(ord.total_cost || 0);
+    dailyBuckets.set(key, {
+      revenue: prev.revenue + amt,
+      margin: prev.margin + (amt - cost),
+      count: prev.count + 1,
+    });
+  }
+
+  const dailySeries: DailyMetricPoint[] = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(thirtyDaysAgo);
+    d.setDate(thirtyDaysAgo.getDate() + i);
+    const key = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString('uk-UA', {
+      day: '2-digit',
+      month: '2-digit',
+    });
+    const bucket = dailyBuckets.get(key) || { revenue: 0, margin: 0, count: 0 };
+    return {
+      date: key,
+      label,
+      revenue: bucket.revenue,
+      margin: bucket.margin,
+      count: bucket.count,
+    };
+  });
 
   const totalRevenue = orders.reduce(
     (sum, o) => sum + Number(o.total_amount || 0),
@@ -130,7 +179,14 @@ export default async function WorkspaceDashboardPage({
             )}
           </div>
 
-          <div className="relative mt-7 grid gap-4 border-t border-slate-900/[0.06] pt-5 dark:border-white/10 sm:grid-cols-2">
+          <HeroRevenueChart
+            data={dailySeries}
+            currencySymbol={currencySymbol}
+            primaryColor={org.primary_color}
+            canViewCost={canViewCost}
+          />
+
+          <div className="relative mt-5 grid gap-4 border-t border-slate-900/[0.06] pt-5 dark:border-white/10 sm:grid-cols-2">
             <div>
               <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
