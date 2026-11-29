@@ -190,7 +190,7 @@ export default function ClientDossierClient({
                 )}
                 <span>
                   У базі з{' '}
-                  {new Date(client.created_at).toLocaleDateString('uk-UA')}
+                  {new Date(client.created_at).toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv' })}
                 </span>
               </div>
             </div>
@@ -446,7 +446,7 @@ export default function ClientDossierClient({
                       </span>
                       <div>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {new Date(ord.created_at).toLocaleDateString('uk-UA')} •{' '}
+                          {new Date(ord.created_at).toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv' })} •{' '}
                           {ord.source_name}
                         </p>
                         {ord.ttn && (

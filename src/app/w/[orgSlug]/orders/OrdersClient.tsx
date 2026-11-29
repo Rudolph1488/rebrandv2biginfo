@@ -924,6 +924,7 @@ export default function OrdersClient({
                       </span>
                       <span className="text-[11px] font-medium tabular-nums text-slate-400 dark:text-slate-500">
                         {new Date(ord.created_at).toLocaleString('uk-UA', {
+                          timeZone: 'Europe/Kyiv',
                           day: '2-digit',
                           month: '2-digit',
                           hour: '2-digit',
@@ -1307,6 +1308,7 @@ export default function OrdersClient({
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
                           {new Date(ord.created_at).toLocaleString('uk-UA', {
+                            timeZone: 'Europe/Kyiv',
                             day: '2-digit',
                             month: '2-digit',
                             year: 'numeric',

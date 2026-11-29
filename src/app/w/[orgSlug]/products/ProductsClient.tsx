@@ -656,7 +656,7 @@ export default function ProductsClient({
 
           {/* Standard Print Zones Dictionary (ID-referenced) */}
           {!printZonesMigrationMissing && (
-            <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+            <div className="ios-glass space-y-3 rounded-[26px] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -753,7 +753,7 @@ export default function ProductsClient({
           {canManage && (
             <form
               onSubmit={handleAddPrintOption}
-              className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]"
+              className="ios-glass rounded-[26px] p-4"
             >
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -971,20 +971,20 @@ export default function ProductsClient({
           )}
 
           <div className="relative max-w-md">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Пошук за назвою, артикулом чи категорією..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-[#0d1017] dark:text-white"
+              className="ios-glass w-full rounded-2xl py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
             />
           </div>
 
           {/* MOBILE CARDS */}
           <div className="space-y-3 md:hidden">
             {filtered.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-400">
+              <div className="ios-glass rounded-[26px] p-8 text-center text-sm font-medium text-slate-500 dark:text-slate-400">
                 Позицій у цій папці поки немає.
               </div>
             ) : (
@@ -999,7 +999,7 @@ export default function ProductsClient({
                   <div
                     key={p.id}
                     onClick={() => setDossierProduct(p)}
-                    className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition active:scale-[0.99] dark:border-white/10 dark:bg-[#0d1017]"
+                    className="ios-glass cursor-pointer rounded-[26px] p-4 transition active:scale-[0.99]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>

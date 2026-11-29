@@ -1088,7 +1088,7 @@ export default function SettingsClient({
                         </p>
                       </div>
                       <span className="font-mono text-[11px] text-slate-400">
-                        {new Date(log.created_at).toLocaleString('uk-UA')}
+                        {new Date(log.created_at).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' })}
                       </span>
                     </div>
                   );

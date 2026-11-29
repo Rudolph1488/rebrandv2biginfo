@@ -199,7 +199,7 @@ export default function SuppliesClient({
                   #{s.doc_number}
                 </span>
                 <span className="text-xs font-medium text-slate-400">
-                  {new Date(s.created_at).toLocaleDateString('uk-UA')}
+                  {new Date(s.created_at).toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv' })}
                 </span>
               </div>
               <p className="mt-2 font-bold text-slate-900 dark:text-white">
@@ -265,7 +265,7 @@ export default function SuppliesClient({
                       {Number(s.total_amount).toFixed(2)} {currencySymbol}
                     </td>
                     <td className="px-5 py-3.5 text-xs text-slate-400">
-                      {new Date(s.created_at).toLocaleDateString('uk-UA')}
+                      {new Date(s.created_at).toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv' })}
                     </td>
                   </tr>
                 ))}

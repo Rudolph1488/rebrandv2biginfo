@@ -177,10 +177,10 @@ export default function PackingClient({
               key={tile.key}
               type="button"
               onClick={() => setTab(tile.key)}
-              className={`group flex items-center justify-between rounded-2xl border p-4 text-left transition-all ${
+              className={`ios-glass group flex items-center justify-between rounded-[24px] p-4 text-left transition-all ${
                 active
-                  ? 'border-transparent bg-white shadow-[0_8px_28px_rgba(15,23,42,0.06)] ring-2 dark:bg-[#111622]'
-                  : 'border-white/70 bg-white/70 hover:bg-white dark:border-white/[0.08] dark:bg-[#0d1017]/80 dark:hover:bg-[#111622]'
+                  ? 'ring-2'
+                  : 'hover:-translate-y-0.5'
               }`}
               style={
                 active
@@ -216,18 +216,18 @@ export default function PackingClient({
       )}
 
       <div className="relative max-w-md">
-        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Пошук за № замовлення, клієнтом, ТТН..."
-          className="w-full rounded-xl border border-white/80 bg-white/85 py-2.5 pl-10 pr-4 text-sm text-slate-900 shadow-2xs backdrop-blur-xl outline-none focus:border-slate-400 dark:border-white/10 dark:bg-[#0d1017]/90 dark:text-white"
+          className="ios-glass w-full rounded-2xl py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
         />
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-slate-200 bg-white/75 p-12 text-center text-sm text-slate-500 backdrop-blur-xl dark:border-white/10 dark:bg-[#0d1017]/75 dark:text-slate-400">
+        <div className="ios-glass rounded-[28px] p-12 text-center text-sm font-medium text-slate-500 dark:text-slate-400">
           У цій вкладці замовлень немає.
         </div>
       ) : (
@@ -261,7 +261,7 @@ export default function PackingClient({
                         {o.deadline && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                             <Clock className="h-3 w-3" />{' '}
-                            {new Date(o.deadline).toLocaleDateString('uk-UA')}
+                            {new Date(o.deadline).toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv' })}
                           </span>
                         )}
                       </div>

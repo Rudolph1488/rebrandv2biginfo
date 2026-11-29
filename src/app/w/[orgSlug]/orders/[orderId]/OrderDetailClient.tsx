@@ -807,7 +807,7 @@ export default function OrderDetailClient({
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span>
-                Створено {new Date(order.created_at).toLocaleString('uk-UA')}
+                Створено {new Date(order.created_at).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' })}
               </span>
               {order.client?.contact_person && (
                 <>
@@ -1925,7 +1925,7 @@ export default function OrderDetailClient({
                         </p>
                         <p className="text-[11px] text-slate-400">
                           {log.user_email || 'Система'} •{' '}
-                          {new Date(log.created_at).toLocaleString('uk-UA')}
+                          {new Date(log.created_at).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' })}
                         </p>
                       </div>
                     );

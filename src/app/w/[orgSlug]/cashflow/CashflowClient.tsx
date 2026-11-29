@@ -161,7 +161,7 @@ export default function CashflowClient({
                 </p>
                 <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                   {tx.comment ||
-                    new Date(tx.occurred_at).toLocaleDateString('uk-UA')}
+                    new Date(tx.occurred_at).toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv' })}
                 </p>
               </div>
               <span
@@ -221,7 +221,7 @@ export default function CashflowClient({
                       {tx.comment || '—'}
                     </td>
                     <td className="px-5 py-3.5 text-xs text-slate-400">
-                      {new Date(tx.occurred_at).toLocaleDateString('uk-UA')}
+                      {new Date(tx.occurred_at).toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv' })}
                     </td>
                     <td
                       className={`px-5 py-3.5 text-right font-bold tabular-nums ${
