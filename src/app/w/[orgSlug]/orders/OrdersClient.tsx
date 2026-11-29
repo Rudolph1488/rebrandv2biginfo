@@ -781,25 +781,25 @@ export default function OrdersClient({
       : orders.filter((o) => o.status_id === mobileStageId);
 
   return (
-    <div className="mx-auto w-full space-y-5">
+    <div className="mx-auto w-full min-w-0 space-y-5">
       {/* Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             Замовлення
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Усього: <strong className="text-slate-900 dark:text-white">{totalCount.toLocaleString('uk-UA')}</strong> (показано {orders.length} на сторінці)
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Усього: <strong className="font-mono text-slate-900 dark:text-white">{totalCount.toLocaleString('uk-UA')}</strong> · показано {orders.length} на сторінці
           </p>
         </div>
 
         <div className="flex items-center justify-between gap-2.5 sm:justify-end">
-          <div className="hidden rounded-xl border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-[#0d1017] md:flex">
+          <div className="ios-glass hidden rounded-2xl p-1 md:flex">
             <button
               type="button"
               onClick={() => setViewMode('kanban')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${viewMode === 'kanban'
-                ? 'bg-slate-900 text-white dark:bg-white/15'
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${viewMode === 'kanban'
+                ? 'bg-slate-900 text-white shadow-xs dark:bg-white/15'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
             >
@@ -808,8 +808,8 @@ export default function OrdersClient({
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${viewMode === 'list'
-                ? 'bg-slate-900 text-white dark:bg-white/15'
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${viewMode === 'list'
+                ? 'bg-slate-900 text-white shadow-xs dark:bg-white/15'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
             >
@@ -820,8 +820,11 @@ export default function OrdersClient({
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-90 sm:w-auto"
-            style={{ backgroundColor: org.primary_color }}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] sm:w-auto"
+            style={{
+              backgroundColor: org.primary_color,
+              boxShadow: `0 8px 20px -6px ${org.primary_color}88`,
+            }}
           >
             <Plus className="h-4 w-4" /> Нове замовлення
           </button>
@@ -829,7 +832,7 @@ export default function OrdersClient({
       </div>
 
       {statusError && (
-        <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
+        <div className="flex items-center justify-between rounded-2xl border border-red-200/80 bg-red-50/90 px-4 py-3 text-xs font-semibold text-red-700 backdrop-blur-md dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
           <span>{statusError}</span>
           <button type="button" onClick={() => setStatusError(null)}>
             <X className="h-4 w-4" />
@@ -839,13 +842,13 @@ export default function OrdersClient({
 
       {/* Real-time Search Bar */}
       <div className="relative max-w-lg">
-        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Миттєвий пошук (№ замовлення, ПІБ, телефон, ТТН)..."
-          className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-[#0d1017] dark:text-white"
+          className="ios-glass w-full rounded-2xl py-3 pl-10 pr-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
         />
         {searching && (
           <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />
@@ -854,7 +857,7 @@ export default function OrdersClient({
           <button
             type="button"
             onClick={() => setSearch('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-900/5 hover:text-slate-600 dark:hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>
@@ -867,9 +870,9 @@ export default function OrdersClient({
           <button
             type="button"
             onClick={() => setMobileStageId('all')}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${mobileStageId === 'all'
-              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-              : 'border border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-300'
+            className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition ${mobileStageId === 'all'
+              ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
+              : 'ios-glass text-slate-700 dark:text-slate-200'
               }`}
           >
             Усі ({orders.length})
@@ -882,9 +885,9 @@ export default function OrdersClient({
                 key={st.id}
                 type="button"
                 onClick={() => setMobileStageId(st.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${active
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                  : 'border border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-300'
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${active
+                  ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
+                  : 'ios-glass text-slate-700 dark:text-slate-200'
                   }`}
               >
                 <span
@@ -898,125 +901,174 @@ export default function OrdersClient({
         </div>
 
         {mobileStageOrders.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-400">
+          <div className="ios-glass rounded-[26px] p-8 text-center text-sm font-medium text-slate-500 dark:text-slate-400">
             На цьому етапі замовлень немає.
           </div>
         ) : (
           <div className="space-y-3">
-            {mobileStageOrders.map((ord) => (
-              <div
-                key={ord.id}
-                onClick={() => router.push(`/w/${org.slug}/orders/${ord.id}`)}
-                className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#0d1017]"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-semibold text-slate-400">
-                    #{ord.order_number}
-                  </span>
-                  <select
-                    value={ord.status_id || ''}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => requestMoveOrder(ord.id, e.target.value)}
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-                  >
-                    {statuses.map((st) => (
-                      <option key={st.id} value={st.id}>
-                        {st.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <p className="mt-2 flex items-center gap-1.5 text-base font-bold text-slate-900 dark:text-white">
-                  <User className="h-4 w-4 text-slate-400" />
-                  {ord.client?.contact_person || 'Без клієнта'}
-                </p>
-
-                {ord.order_items && ord.order_items.length > 0 && (
-                  <div className="mt-2 space-y-1.5 rounded-xl bg-slate-50/90 p-2.5 text-xs dark:bg-white/[0.04]">
-                    {ord.order_items.slice(0, 3).map((item) => {
-                      const attrText = item.attributes
-                        ? Object.entries(item.attributes)
-                          .filter(
-                            ([k, v]) =>
-                              k !== 'Артикул' &&
-                              k !== 'Макет' &&
-                              String(v).trim() !== ''
-                          )
-                          .map(([k, v]) => `${k}: ${v}`)
-                          .join(' • ')
-                        : '';
-                      return (
-                        <div key={item.id} className="leading-snug">
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="font-medium text-slate-800 dark:text-slate-200">
-                              {item.name}
-                            </span>
-                            <span className="shrink-0 font-mono text-xs font-bold text-slate-900 dark:text-white">
-                              ×{item.qty}
-                            </span>
-                          </div>
-                          {attrText && (
-                            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                              {attrText}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {ord.order_items.length > 3 && (
-                      <p className="text-[11px] font-medium text-slate-400">
-                        +{ord.order_items.length - 3} позиц.
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {ord.ttn && (
-                  <p className="mt-2 flex items-center gap-1.5 font-mono text-xs text-indigo-600 dark:text-indigo-400">
-                    <Truck className="h-3.5 w-3.5" /> {ord.ttn}
-                  </p>
-                )}
-
-                {ord.deadline && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-300">
-                      <CalendarDays className="h-3 w-3" />
-                      {ord.deadline.split('-').reverse().join('.')}
-                    </span>
-                    <span
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${ord.production_status === 'done'
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-                        : ord.production_status === 'in_progress'
-                          ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400'
-                          : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
-                        }`}
+            {mobileStageOrders.map((ord) => {
+              const st = statuses.find((s) => s.id === ord.status_id);
+              const clientName = ord.client?.contact_person || 'Без клієнта';
+              const margin =
+                Number(ord.total_amount) - Number(ord.total_cost || 0);
+              return (
+                <div
+                  key={ord.id}
+                  onClick={() => router.push(`/w/${org.slug}/orders/${ord.id}`)}
+                  className="ios-glass cursor-pointer rounded-[26px] p-4 transition active:scale-[0.99]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-lg bg-slate-900/[0.06] px-2 py-1 font-mono text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                        #{ord.order_number}
+                      </span>
+                      <span className="text-[11px] font-medium tabular-nums text-slate-400 dark:text-slate-500">
+                        {new Date(ord.created_at).toLocaleString('uk-UA', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                    <select
+                      value={ord.status_id || ''}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => requestMoveOrder(ord.id, e.target.value)}
+                      style={
+                        st
+                          ? {
+                              backgroundColor: `${st.color}18`,
+                              color: st.color,
+                              borderColor: `${st.color}40`,
+                            }
+                          : undefined
+                      }
+                      className="max-w-[148px] truncate rounded-full border px-3 py-1 text-xs font-bold outline-none dark:bg-[#131722]"
                     >
-                      {ord.production_status === 'done'
-                        ? 'Вироблено ✓'
-                        : ord.production_status === 'in_progress'
-                          ? 'У виробництві'
-                          : 'Черга вир.'}
+                      {statuses.map((s) => (
+                        <option
+                          key={s.id}
+                          value={s.id}
+                          className="bg-white text-slate-900 dark:bg-[#131722] dark:text-white"
+                        >
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="mt-3 flex items-center gap-2.5">
+                    <div
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold text-white shadow-2xs"
+                      style={{
+                        backgroundColor: st?.color || org.primary_color,
+                      }}
+                    >
+                      {clientName.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                        {clientName}
+                      </p>
+                      {(ord.delivery_city || ord.ttn) && (
+                        <p className="flex items-center gap-1 truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          <Truck className="h-3 w-3 shrink-0 text-indigo-500" />
+                          <span className="truncate">
+                            {ord.ttn
+                              ? `${ord.ttn}${ord.delivery_city ? ` · ${ord.delivery_city}` : ''}`
+                              : ord.delivery_city}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {ord.order_items && ord.order_items.length > 0 && (
+                    <div className="mt-3 space-y-1.5 rounded-2xl border border-white/60 bg-white/55 p-3 text-xs backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04]">
+                      {ord.order_items.slice(0, 3).map((item) => {
+                        const attrText = item.attributes
+                          ? Object.entries(item.attributes)
+                              .filter(
+                                ([k, v]) =>
+                                  k !== 'Артикул' &&
+                                  k !== 'Макет' &&
+                                  String(v).trim() !== ''
+                              )
+                              .map(([k, v]) => `${k}: ${v}`)
+                              .join(' • ')
+                          : '';
+                        return (
+                          <div key={item.id} className="leading-snug">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                {item.name}
+                              </span>
+                              <span className="shrink-0 rounded-md bg-slate-900/[0.06] px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-900 dark:bg-white/10 dark:text-white">
+                                ×{item.qty}
+                              </span>
+                            </div>
+                            {attrText && (
+                              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                {attrText}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {ord.order_items.length > 3 && (
+                        <p className="text-[11px] font-semibold text-slate-400">
+                          +{ord.order_items.length - 3} позиц.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {ord.deadline && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-900/[0.05] px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-300">
+                        <CalendarDays className="h-3 w-3" />
+                        {ord.deadline.split('-').reverse().join('.')}
+                      </span>
+                      <span
+                        className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold ${ord.production_status === 'done'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : ord.production_status === 'in_progress'
+                            ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}
+                      >
+                        {ord.production_status === 'done'
+                          ? 'Вироблено ✓'
+                          : ord.production_status === 'in_progress'
+                            ? 'У виробництві'
+                            : 'Черга вир.'}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="mt-3 flex items-center justify-between border-t border-slate-900/[0.06] pt-2.5 dark:border-white/10">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-mono text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
+                        {Number(ord.total_amount).toLocaleString('uk-UA', {
+                          minimumFractionDigits: 0,
+                          maximumFractionDigits: 2,
+                        })}{' '}
+                        {currencySymbol}
+                      </span>
+                      {canViewCost && ord.total_cost !== undefined && (
+                        <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                          +{margin.toFixed(0)} {currencySymbol}
+                        </span>
+                      )}
+                    </div>
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/[0.05] text-slate-500 dark:bg-white/10 dark:text-slate-300">
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
-                )}
-
-                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 dark:border-white/10">
-                  <span className="text-base font-bold tabular-nums text-slate-900 dark:text-white">
-                    {Number(ord.total_amount).toFixed(2)} {currencySymbol}
-                  </span>
-                  {canViewCost && ord.total_cost !== undefined && (
-                    <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                      Маржа:{' '}
-                      {(
-                        Number(ord.total_amount) - Number(ord.total_cost)
-                      ).toFixed(0)}{' '}
-                      {currencySymbol}
-                    </span>
-                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -1223,10 +1275,10 @@ export default function OrdersClient({
             })}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-white/10 dark:bg-[#0d1017]">
+          <div className="ios-glass overflow-hidden rounded-[26px]">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
+                <thead className="border-b border-slate-900/[0.06] bg-white/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
                   <tr>
                     <th className="px-5 py-3.5">№</th>
                     <th className="px-5 py-3.5">Дата і час</th>
@@ -1237,65 +1289,83 @@ export default function OrdersClient({
                     {canViewCost && <th className="px-5 py-3.5">Маржа</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-white/10">
-                  {orders.map((ord) => (
-                    <tr
-                      key={ord.id}
-                      onClick={() =>
-                        router.push(`/w/${org.slug}/orders/${ord.id}`)
-                      }
-                      className="cursor-pointer hover:bg-slate-50/60 dark:hover:bg-white/[0.02]"
-                    >
-                      <td className="px-5 py-3.5 font-mono text-xs font-semibold text-slate-500">
-                        #{ord.order_number}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                        {new Date(ord.created_at).toLocaleString('uk-UA', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </td>
-                      <td className="px-5 py-3.5 font-medium text-slate-900 dark:text-white">
-                        {ord.client?.contact_person || 'Без клієнта'}
-                      </td>
-                      <td
-                        className="px-5 py-3.5"
-                        onClick={(e) => e.stopPropagation()}
+                <tbody className="divide-y divide-slate-900/[0.05] dark:divide-white/10">
+                  {orders.map((ord) => {
+                    const st = statuses.find((s) => s.id === ord.status_id);
+                    return (
+                      <tr
+                        key={ord.id}
+                        onClick={() =>
+                          router.push(`/w/${org.slug}/orders/${ord.id}`)
+                        }
+                        className="cursor-pointer transition hover:bg-white/60 dark:hover:bg-white/[0.04]"
                       >
-                        <select
-                          value={ord.status_id || ''}
-                          onChange={(e) =>
-                            requestMoveOrder(ord.id, e.target.value)
-                          }
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium dark:border-white/10 dark:bg-[#131722] dark:text-white"
-                        >
-                          {statuses.map((st) => (
-                            <option key={st.id} value={st.id}>
-                              {st.name}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400">
-                        {ord.ttn || ord.delivery_city || '—'}
-                      </td>
-                      <td className="px-5 py-3.5 font-semibold tabular-nums text-slate-900 dark:text-white">
-                        {Number(ord.total_amount).toFixed(2)} {currencySymbol}
-                      </td>
-                      {canViewCost && (
-                        <td className="px-5 py-3.5 font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
-                          {(
-                            Number(ord.total_amount) -
-                            Number(ord.total_cost || 0)
-                          ).toFixed(2)}{' '}
-                          {currencySymbol}
+                        <td className="px-5 py-3.5">
+                          <span className="rounded-lg bg-slate-900/[0.05] px-2 py-1 font-mono text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                            #{ord.order_number}
+                          </span>
                         </td>
-                      )}
-                    </tr>
-                  ))}
+                        <td className="whitespace-nowrap px-5 py-3.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                          {new Date(ord.created_at).toLocaleString('uk-UA', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </td>
+                        <td className="px-5 py-3.5 font-semibold text-slate-900 dark:text-white">
+                          {ord.client?.contact_person || 'Без клієнта'}
+                        </td>
+                        <td
+                          className="px-5 py-3.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <select
+                            value={ord.status_id || ''}
+                            onChange={(e) =>
+                              requestMoveOrder(ord.id, e.target.value)
+                            }
+                            style={
+                              st
+                                ? {
+                                    backgroundColor: `${st.color}18`,
+                                    color: st.color,
+                                    borderColor: `${st.color}40`,
+                                  }
+                                : undefined
+                            }
+                            className="rounded-full border px-3 py-1 text-xs font-bold outline-none dark:bg-[#131722]"
+                          >
+                            {statuses.map((s) => (
+                              <option
+                                key={s.id}
+                                value={s.id}
+                                className="bg-white text-slate-900 dark:bg-[#131722] dark:text-white"
+                              >
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-5 py-3.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                          {ord.ttn || ord.delivery_city || '—'}
+                        </td>
+                        <td className="px-5 py-3.5 font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+                          {Number(ord.total_amount).toFixed(2)} {currencySymbol}
+                        </td>
+                        {canViewCost && (
+                          <td className="px-5 py-3.5 font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                            {(
+                              Number(ord.total_amount) -
+                              Number(ord.total_cost || 0)
+                            ).toFixed(2)}{' '}
+                            {currencySymbol}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1315,7 +1385,7 @@ export default function OrdersClient({
               type="button"
               disabled={currentPage <= 1}
               onClick={() => goToPage(currentPage - 1)}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 disabled:opacity-40 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-200"
+              className="ios-glass inline-flex items-center gap-1 rounded-2xl px-3.5 py-2 font-semibold text-slate-700 transition hover:-translate-y-0.5 disabled:opacity-40 dark:text-slate-200"
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Назад
             </button>
@@ -1323,7 +1393,7 @@ export default function OrdersClient({
               type="button"
               disabled={currentPage >= totalPages}
               onClick={() => goToPage(currentPage + 1)}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 disabled:opacity-40 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-200"
+              className="ios-glass inline-flex items-center gap-1 rounded-2xl px-3.5 py-2 font-semibold text-slate-700 transition hover:-translate-y-0.5 disabled:opacity-40 dark:text-slate-200"
             >
               Вперед <ChevronRight className="h-3.5 w-3.5" />
             </button>
