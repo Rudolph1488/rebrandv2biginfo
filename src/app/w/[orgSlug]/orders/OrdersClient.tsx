@@ -31,6 +31,8 @@ import {
   ChevronRight,
   CalendarDays,
   ImagePlus,
+  ArrowRight,
+  Check,
 } from 'lucide-react';
 
 interface DtfZoneItem {
@@ -143,6 +145,11 @@ export default function OrdersClient({
   const [finalVisibleCount, setFinalVisibleCount] = useState(5);
   const [searching, setSearching] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [pendingMove, setPendingMove] = useState<{
+    order: OrderRecord;
+    targetStage: OrderStatus;
+  } | null>(null);
+  const [movingStage, setMovingStage] = useState(false);
 
   const orders = search.trim() && searchResults ? searchResults : localOrders;
 
@@ -561,8 +568,8 @@ export default function OrdersClient({
       const chosenNames =
         i.brandingMode === 'apparel'
           ? printOptions
-              .filter((o) => i.selectedOptionIds.includes(o.id))
-              .map((o) => o.name)
+            .filter((o) => i.selectedOptionIds.includes(o.id))
+            .map((o) => o.name)
           : [];
       const dtfNames =
         method === 'dtf'
@@ -706,8 +713,16 @@ export default function OrdersClient({
     setSaving(false);
   }
 
+  function requestMoveOrder(orderId: string, newStatusId: string) {
+    const ord = orders.find((o) => o.id === orderId);
+    const targetStage = statuses.find((s) => s.id === newStatusId);
+    if (!ord || !targetStage || ord.status_id === newStatusId) return;
+    setPendingMove({ order: ord, targetStage });
+  }
+
   async function moveOrderStatus(orderId: string, newStatusId: string) {
     setStatusError(null);
+    setMovingStage(true);
     const prevOrders = orders;
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status_id: newStatusId } : o))
@@ -720,12 +735,14 @@ export default function OrdersClient({
     });
 
     const data = await res.json();
+    setMovingStage(false);
     if (!res.ok) {
       setStatusError(data.error || 'Помилка зміни етапу');
       setOrders(prevOrders);
       return;
     }
 
+    setPendingMove(null);
     if (data.stockDeducted) {
       setOrders((prev) =>
         prev.map((o) =>
@@ -880,7 +897,7 @@ export default function OrdersClient({
                   <select
                     value={ord.status_id || ''}
                     onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => moveOrderStatus(ord.id, e.target.value)}
+                    onChange={(e) => requestMoveOrder(ord.id, e.target.value)}
                     className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
                   >
                     {statuses.map((st) => (
@@ -1017,7 +1034,7 @@ export default function OrdersClient({
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => {
                     if (draggedOrderId) {
-                      moveOrderStatus(draggedOrderId, st.id);
+                      requestMoveOrder(draggedOrderId, st.id);
                       setDraggedOrderId(null);
                     }
                   }}
@@ -1227,7 +1244,7 @@ export default function OrdersClient({
                         <select
                           value={ord.status_id || ''}
                           onChange={(e) =>
-                            moveOrderStatus(ord.id, e.target.value)
+                            requestMoveOrder(ord.id, e.target.value)
                           }
                           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium dark:border-white/10 dark:bg-[#131722] dark:text-white"
                         >
@@ -2211,6 +2228,114 @@ export default function OrdersClient({
           </div>
         </div>
       )}
+
+      {/* Stage Change Confirmation Modal (Kanban / List) */}
+      {pendingMove && (() => {
+        const currentStage = statuses.find(
+          (s) => s.id === pendingMove.order.status_id
+        );
+        const isCancelTarget = /скасов/i.test(pendingMove.targetStage.name);
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
+            onClick={() => !movingStage && setPendingMove(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-t-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#131722] sm:rounded-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Підтвердити зміну етапу?
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Ви дійсно підтверджуєте переведення замовлення{' '}
+                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                      #{pendingMove.order.order_number}
+                    </span>{' '}
+                    на етап{' '}
+                    <strong className="text-slate-900 dark:text-white">
+                      «{pendingMove.targetStage.name}»
+                    </strong>
+                    ?
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={movingStage}
+                  onClick={() => setPendingMove(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 flex items-center justify-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
+                <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor: currentStage?.color || '#94a3b8',
+                    }}
+                  />
+                  {currentStage?.name || 'Поточний'}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                <span className="inline-flex items-center gap-1.5 text-slate-900 dark:text-white">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor:
+                        pendingMove.targetStage.color || org.primary_color,
+                    }}
+                  />
+                  {pendingMove.targetStage.name}
+                </span>
+              </div>
+
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={movingStage}
+                  onClick={() => setPendingMove(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                >
+                  Скасувати
+                </button>
+                <button
+                  type="button"
+                  disabled={movingStage}
+                  onClick={() =>
+                    moveOrderStatus(
+                      pendingMove.order.id,
+                      pendingMove.targetStage.id
+                    )
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:opacity-60 ${
+                    isCancelTarget ? 'bg-red-600 hover:bg-red-700' : ''
+                  }`}
+                  style={
+                    isCancelTarget
+                      ? undefined
+                      : {
+                          backgroundColor:
+                            pendingMove.targetStage.color || org.primary_color,
+                        }
+                  }
+                >
+                  {movingStage ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
+                  Підтвердити
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -179,6 +179,15 @@ export async function POST(request: Request) {
         .eq('id', order.id);
     }
 
+    // Load stages to resolve stage name for audit log & production push
+    const { data: orgStages } = await admin
+      .from('order_statuses')
+      .select('id, name')
+      .eq('org_id', orgId)
+      .order('position', { ascending: true });
+
+    const targetStage = (orgStages || []).find((s) => s.id === newStatusId);
+
     await recordAuditLog({
       orgId,
       userId: ctx.user.id,
@@ -189,17 +198,10 @@ export async function POST(request: Request) {
       metadata: {
         order_number: orderNumber,
         new_status_id: newStatusId,
+        stage_name: targetStage?.name || null,
         deducted_now: deductedNow,
       },
     });
-
-    // Notify Production if order moved into the 2nd stage ("Підтверджено")
-    const { data: orgStages } = await admin
-      .from('order_statuses')
-      .select('id, name')
-      .eq('org_id', orgId)
-      .order('position', { ascending: true })
-      .limit(2);
 
     if (orgStages && orgStages.length >= 2 && orgStages[1].id === newStatusId) {
       await sendOrgPushNotification({
