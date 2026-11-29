@@ -93,11 +93,11 @@ export default async function WorkspaceDashboardPage({
   ).length;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-5">
       {/* Neo-Bento Row 1: Executive Dark Hero + 2x2 Action/KPI Tiles */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* iOS Glass Hero Bento */}
-        <div className="ios-glass relative flex flex-col justify-between overflow-hidden rounded-[28px] p-6 sm:p-7 lg:col-span-7">
+        <div className="ios-glass relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] p-5 sm:p-7 lg:col-span-7">
           <div
             className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full opacity-25 blur-3xl"
             style={{ backgroundColor: org.primary_color }}
@@ -171,10 +171,10 @@ export default async function WorkspaceDashboardPage({
         </div>
 
         {/* 2x2 Tactile iOS Glass Tiles */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-5">
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:col-span-5">
           <Link
             href={`/w/${org.slug}/orders`}
-            className="ios-glass group flex flex-col justify-between rounded-[26px] p-5 transition hover:-translate-y-0.5 active:scale-[0.98]"
+            className="ios-glass group flex min-w-0 flex-col justify-between rounded-[26px] p-4 transition hover:-translate-y-0.5 active:scale-[0.98] sm:p-5"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
@@ -194,7 +194,7 @@ export default async function WorkspaceDashboardPage({
 
           <Link
             href={`/w/${org.slug}/clients`}
-            className="ios-glass group flex flex-col justify-between rounded-[26px] p-5 transition hover:-translate-y-0.5 active:scale-[0.98]"
+            className="ios-glass group flex min-w-0 flex-col justify-between rounded-[26px] p-4 transition hover:-translate-y-0.5 active:scale-[0.98] sm:p-5"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
@@ -214,7 +214,7 @@ export default async function WorkspaceDashboardPage({
 
           <Link
             href={`/w/${org.slug}/packing`}
-            className="ios-glass group flex flex-col justify-between rounded-[26px] p-5 transition hover:-translate-y-0.5 active:scale-[0.98]"
+            className="ios-glass group flex min-w-0 flex-col justify-between rounded-[26px] p-4 transition hover:-translate-y-0.5 active:scale-[0.98] sm:p-5"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
@@ -234,7 +234,7 @@ export default async function WorkspaceDashboardPage({
 
           <Link
             href={`/w/${org.slug}/warehouses`}
-            className="ios-glass group flex flex-col justify-between rounded-[26px] p-5 transition hover:-translate-y-0.5 active:scale-[0.98]"
+            className="ios-glass group flex min-w-0 flex-col justify-between rounded-[26px] p-4 transition hover:-translate-y-0.5 active:scale-[0.98] sm:p-5"
           >
             <div className="flex items-center justify-between">
               <span
@@ -305,8 +305,8 @@ export default async function WorkspaceDashboardPage({
       </div>
 
       {/* Neo-Bento Row 2: Funnel + Clickable Recent Orders */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="ios-glass rounded-[28px] p-6 lg:col-span-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="ios-glass min-w-0 rounded-[28px] p-5 sm:p-6 lg:col-span-5">
           <div className="mb-5 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Воронка замовлень
@@ -359,7 +359,7 @@ export default async function WorkspaceDashboardPage({
           )}
         </div>
 
-        <div className="ios-glass rounded-[28px] p-6 lg:col-span-7">
+        <div className="ios-glass min-w-0 rounded-[28px] p-5 sm:p-6 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Останні замовлення
@@ -392,20 +392,20 @@ export default async function WorkspaceDashboardPage({
                   <Link
                     key={ord.id}
                     href={`/w/${org.slug}/orders/${ord.id}`}
-                    className="flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm transition hover:bg-slate-100/80 dark:hover:bg-white/[0.05]"
+                    className="flex min-w-0 items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-sm transition hover:bg-slate-100/80 dark:hover:bg-white/[0.05] sm:px-3.5"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                      <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
                         #{ord.order_number}
                       </span>
                       <span className="truncate font-semibold text-slate-900 dark:text-white">
                         {clientObj?.contact_person || 'Без клієнта'}
                       </span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2.5">
+                    <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
                       {st && (
                         <span
-                          className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                          className="max-w-[96px] truncate rounded-full px-2.5 py-0.5 text-[11px] font-semibold sm:max-w-none"
                           style={{
                             backgroundColor: `${st.color}20`,
                             color: st.color,
@@ -414,7 +414,7 @@ export default async function WorkspaceDashboardPage({
                           {st.name}
                         </span>
                       )}
-                      <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+                      <span className="font-mono text-xs font-bold tabular-nums text-slate-900 dark:text-white sm:text-sm">
                         {Number(ord.total_amount).toFixed(0)} {currencySymbol}
                       </span>
                     </div>

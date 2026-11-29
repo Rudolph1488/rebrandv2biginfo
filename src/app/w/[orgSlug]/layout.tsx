@@ -24,7 +24,7 @@ export default async function WorkspaceLayout({
   }
 
   return (
-    <div className="bg-dot-grid flex min-h-screen flex-col bg-[#f4f5f8] dark:bg-[#07080d] lg:flex-row">
+    <div className="bg-dot-grid flex min-h-screen w-full flex-col overflow-x-clip bg-[#f4f5f8] dark:bg-[#07080d] lg:flex-row">
       <WorkspaceSidebar
         org={org}
         role={membership.role}
@@ -33,7 +33,7 @@ export default async function WorkspaceLayout({
         isSuperAdmin={Boolean(profile?.is_super_admin)}
         userEmail={user.email || ''}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex w-full min-w-0 flex-1 flex-col">
         {/* Desktop Floating iOS Glass Header */}
         <header className="ios-glass sticky top-3 z-30 mx-6 mt-3 hidden h-14 items-center justify-between rounded-2xl px-5 lg:flex">
           <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
@@ -90,7 +90,7 @@ export default async function WorkspaceLayout({
         <InstallAppBanner />
         <NotificationPrompt orgId={org.id} />
 
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-6 lg:pb-8">
+        <main className="w-full min-w-0 flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-6 lg:pb-8">
           {children}
         </main>
       </div>
