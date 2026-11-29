@@ -732,7 +732,7 @@ export default function OrderDetailClient({
     'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:border-white/40';
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6">
       <Link
         href={`/w/${org.slug}/orders`}
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
@@ -826,8 +826,8 @@ export default function OrderDetailClient({
         {statuses.length > 0 && (() => {
           const currIdx = statuses.findIndex((s) => s.id === statusId);
           return (
-            <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-3.5 dark:border-white/[0.06] dark:bg-white/[0.015] sm:px-6">
-              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+            <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-3 dark:border-white/[0.06] dark:bg-white/[0.015] sm:px-6">
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5 lg:flex-wrap lg:gap-y-1.5 lg:overflow-visible lg:pb-0">
                 {statuses.map((st, idx) => {
                   const isCancelled = /скасов/i.test(st.name);
                   const isDone = currIdx > idx && !isCancelled;
@@ -841,7 +841,7 @@ export default function OrderDetailClient({
                       <button
                         type="button"
                         onClick={() => handleStatusChange(st.id)}
-                        className={`group inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                        className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium transition ${
                           isCurrent
                             ? 'bg-white font-semibold text-slate-900 shadow-xs ring-1 ring-slate-200 dark:bg-[#161b26] dark:text-white dark:ring-white/15'
                             : isDone
@@ -873,7 +873,7 @@ export default function OrderDetailClient({
 
                       {idx < statuses.length - 1 && (
                         <div
-                          className={`mx-1 h-px w-4 shrink-0 sm:w-6 ${
+                          className={`mx-1 h-px w-3 shrink-0 xl:w-4 ${
                             isDone
                               ? 'bg-emerald-300 dark:bg-emerald-500/40'
                               : 'bg-slate-200 dark:bg-white/10'
