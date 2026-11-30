@@ -41,7 +41,16 @@ export default async function CommunicationsPage({
       .eq('org_id', org.id),
   ]);
 
-  const migrationMissing = Boolean(campaignsRes.error || leadsRes.error);
+  const isMissingTableErr = (err: { code?: string; message?: string } | null) =>
+    Boolean(
+      err &&
+        (err.code === '42P01' ||
+          err.code === 'PGRST205' ||
+          /does not exist|schema cache/i.test(err.message || ''))
+    );
+
+  const migrationMissing =
+    isMissingTableErr(campaignsRes.error) || isMissingTableErr(leadsRes.error);
 
   const teamMembers: TeamMemberOption[] = (membersRes.data || []).map((m) => {
     const p = Array.isArray(m.profile) ? m.profile[0] : m.profile;

@@ -71,6 +71,8 @@ create policy "Org members manage call_campaigns"
     )
   );
 
+notify pgrst, 'reload schema';
+
 drop policy if exists "Org members manage call_leads" on public.call_leads;
 create policy "Org members manage call_leads"
   on public.call_leads
@@ -87,3 +89,5 @@ create policy "Org members manage call_leads"
       where om.user_id = auth.uid()
     )
   );
+
+notify pgrst, 'reload schema';
