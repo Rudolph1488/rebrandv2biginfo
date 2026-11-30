@@ -26,7 +26,7 @@ export default async function CommunicationsPage({
   const [campaignsRes, leadsRes, membersRes] = await Promise.all([
     supabase
       .from('call_campaigns')
-      .select('id, org_id, name, script, kp_template, source_type, created_at')
+      .select('id, org_id, name, script, kp_template, source_type, deadline, created_at')
       .eq('org_id', org.id)
       .order('created_at', { ascending: false }),
     supabase

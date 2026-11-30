@@ -42,6 +42,7 @@ export interface CallCampaignRow {
   script: string | null;
   kp_template: string | null;
   source_type: string;
+  deadline?: string | null;
   created_at: string;
 }
 
@@ -226,6 +227,7 @@ export default function CommunicationsClient({
   const [campName, setCampName] = useState('');
   const [campScript, setCampScript] = useState('');
   const [campKp, setCampKp] = useState('');
+  const [campDeadline, setCampDeadline] = useState('');
   const [savingCampaign, setSavingCampaign] = useState(false);
 
   const [placesModalOpen, setPlacesModalOpen] = useState(false);
@@ -366,6 +368,7 @@ export default function CommunicationsClient({
         name: campName.trim(),
         script: campScript.trim() || null,
         kp_template: campKp.trim() || null,
+        deadline: campDeadline.trim() || null,
         source_type: 'manual',
         created_by: currentUserId,
       })
@@ -390,6 +393,7 @@ export default function CommunicationsClient({
     setCampName('');
     setCampScript('');
     setCampKp('');
+    setCampDeadline('');
     setCampaignModalOpen(false);
     setFeedbackMsg({
       type: 'ok',
@@ -917,11 +921,20 @@ export default function CommunicationsClient({
                 ).length;
                 const progressPct =
                   total > 0 ? Math.round((processed / total) * 100) : 0;
+                const todayStr = new Date().toISOString().slice(0, 10);
+                const isOverdue = Boolean(
+                  c.deadline && c.deadline < todayStr && queueCount > 0
+                );
 
                 return (
                   <div
                     key={c.id}
-                    className="ios-glass flex flex-col justify-between rounded-[28px] p-5 transition hover:-translate-y-0.5"
+                    onClick={() => {
+                      setSelectedCampaignId(c.id);
+                      setActiveLeadId(null);
+                      setActiveTab('list');
+                    }}
+                    className="ios-glass flex cursor-pointer flex-col justify-between rounded-[28px] p-5 transition hover:-translate-y-0.5 active:scale-[0.99]"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3">
@@ -929,14 +942,34 @@ export default function CommunicationsClient({
                           <h3 className="truncate text-base font-extrabold text-slate-900 dark:text-white">
                             {c.name}
                           </h3>
-                          <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            Створено{' '}
-                            {new Date(c.created_at).toLocaleDateString('uk-UA', {
-                              timeZone: 'Europe/Kyiv',
-                            })}
-                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-medium">
+                            <span className="text-slate-500 dark:text-slate-400">
+                              Створено{' '}
+                              {new Date(c.created_at).toLocaleDateString(
+                                'uk-UA',
+                                { timeZone: 'Europe/Kyiv' }
+                              )}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono font-bold ${
+                                isOverdue
+                                  ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                  : c.deadline
+                                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                    : 'bg-slate-900/[0.06] text-slate-500 dark:bg-white/10 dark:text-slate-400'
+                              }`}
+                            >
+                              <Clock className="h-3 w-3" />
+                              {c.deadline
+                                ? `До ${c.deadline.split('-').reverse().join('.')}`
+                                : 'Без дедлайну'}
+                            </span>
+                          </div>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div
+                          className="flex shrink-0 items-center gap-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300">
                             {progressPct}%
                           </span>
@@ -952,12 +985,6 @@ export default function CommunicationsClient({
                           )}
                         </div>
                       </div>
-
-                      {c.script && (
-                        <p className="mt-2.5 line-clamp-2 rounded-xl border border-white/60 bg-white/45 px-3 py-2 text-xs text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
-                          {c.script}
-                        </p>
-                      )}
 
                       {/* Progress bar */}
                       <div className="mt-3.5">
@@ -1010,7 +1037,10 @@ export default function CommunicationsClient({
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.06] pt-3 dark:border-white/10">
+                    <div
+                      className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.06] pt-3 dark:border-white/10"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
@@ -1039,7 +1069,7 @@ export default function CommunicationsClient({
                         onClick={() => {
                           setSelectedCampaignId(c.id);
                           setActiveLeadId(null);
-                          setActiveTab(total > 0 ? 'dialer' : 'list');
+                          setActiveTab('list');
                         }}
                         className="inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110"
                         style={{ backgroundColor: org.primary_color }}
@@ -1406,6 +1436,62 @@ export default function CommunicationsClient({
       {/* TAB 2: CONTACTS LIST */}
       {activeTab === 'list' && (
         <div className="space-y-4">
+          {selectedCampaignId !== 'all' && (() => {
+            const activeCamp = campaignMap.get(selectedCampaignId);
+            if (!activeCamp) return null;
+            return (
+              <div className="ios-glass space-y-3 rounded-[26px] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+                      <FileText className="h-4 w-4 text-indigo-500" />
+                      Скрипт кампанії «{activeCamp.name}»
+                    </h3>
+                    {activeCamp.deadline && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                        <Clock className="h-3 w-3" />
+                        Дедлайн: {activeCamp.deadline.split('-').reverse().join('.')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {activeCamp.kp_template && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText('camp-kp', activeCamp.kp_template || '')
+                        }
+                        className="inline-flex items-center gap-1 rounded-xl bg-indigo-500/15 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-500/25 dark:text-indigo-300"
+                      >
+                        {copiedKey === 'camp-kp' ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" /> КП скопійовано
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" /> Копіювати КП
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('dialer')}
+                      className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold text-white"
+                      style={{ backgroundColor: org.primary_color }}
+                    >
+                      Конвеєр дзвінків <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="whitespace-pre-wrap rounded-2xl border border-white/75 bg-white/55 p-3.5 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
+                  {activeCamp.script ||
+                    'Скрипт розмови для цієї кампанії ще не заповнений.'}
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full max-w-md">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1617,17 +1703,30 @@ export default function CommunicationsClient({
               </button>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Назва кампанії *
-              </label>
-              <input
-                required
-                value={campName}
-                onChange={(e) => setCampName(e.target.value)}
-                placeholder="Напр. Стоматології Київ — Брендований одяг"
-                className={inputCls}
-              />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                  Назва кампанії *
+                </label>
+                <input
+                  required
+                  value={campName}
+                  onChange={(e) => setCampName(e.target.value)}
+                  placeholder="Напр. Стоматології Київ"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                  Дедлайн (доки дзвонимо)
+                </label>
+                <input
+                  type="date"
+                  value={campDeadline}
+                  onChange={(e) => setCampDeadline(e.target.value)}
+                  className={inputCls}
+                />
+              </div>
             </div>
 
             <div>

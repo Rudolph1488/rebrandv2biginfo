@@ -8,9 +8,13 @@ create table if not exists public.call_campaigns (
   script text,
   kp_template text,
   source_type text not null default 'manual',
+  deadline date,
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+alter table public.call_campaigns
+  add column if not exists deadline date;
 
 create index if not exists idx_call_campaigns_org
   on public.call_campaigns (org_id, created_at desc);
@@ -90,5 +94,7 @@ create policy "Org members manage call_leads"
 
 grant select, insert, update, delete on table public.call_campaigns to authenticated, service_role;
 grant select, insert, update, delete on table public.call_leads to authenticated, service_role;
+
+notify pgrst, 'reload schema';
 
 notify pgrst, 'reload schema';
