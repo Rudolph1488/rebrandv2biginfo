@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { OrderStatus, Organization } from '@/types/crm';
 import {
+  ArrowRight,
   CalendarDays,
   CheckCircle2,
   Clock,
   ExternalLink,
   Factory,
+  FileImage,
   Loader2,
   Package,
   Pause,
@@ -17,6 +19,7 @@ import {
   RotateCcw,
   Search,
   Timer,
+  Truck,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -82,7 +85,14 @@ export default function ProductionClient({
   const [search, setSearch] = useState('');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [failedPreviewUrls, setFailedPreviewUrls] = useState<Record<string, boolean>>({});
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const selectedOrder = useMemo(
+    () => orders.find((o) => o.id === selectedOrderId) || null,
+    [orders, selectedOrderId]
+  );
 
   const hasRunningTimer = useMemo(
     () => orders.some((o) => Boolean(o.production_timer_started_at)),
@@ -353,10 +363,15 @@ export default function ProductionClient({
               ? profileMap[o.production_accepted_by] || 'Виробник'
               : null;
 
+            const mockupCount = o.order_items.filter((it) =>
+              Boolean(it.attributes?.['Макет'] && String(it.attributes['Макет']).trim() !== '')
+            ).length;
+
             return (
               <div
                 key={o.id}
-                className={`ios-glass flex flex-col justify-between rounded-[28px] p-5 transition hover:-translate-y-0.5 ${
+                onClick={() => setSelectedOrderId(o.id)}
+                className={`ios-glass flex cursor-pointer flex-col justify-between rounded-[28px] p-5 transition hover:-translate-y-0.5 active:scale-[0.99] ${
                   isOverdue
                     ? 'ring-2 ring-red-400/60 dark:ring-red-500/40'
                     : isToday
@@ -371,6 +386,7 @@ export default function ProductionClient({
                       {canOpenOrders ? (
                         <Link
                           href={`/w/${org.slug}/orders/${o.id}`}
+                          onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center gap-1 font-mono text-base font-bold text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400"
                         >
                           #{o.order_number}
@@ -384,14 +400,21 @@ export default function ProductionClient({
 
                       {st && (
                         <span
-                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300"
-                          style={{ backgroundColor: `${st.color}18` }}
+                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
+                          style={{ backgroundColor: `${st.color}20` }}
                         >
                           <span
                             className="h-1.5 w-1.5 rounded-full"
                             style={{ backgroundColor: st.color }}
                           />
                           {st.name}
+                        </span>
+                      )}
+
+                      {mockupCount > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                          <FileImage className="h-3 w-3" />
+                          {mockupCount} макет{mockupCount > 1 ? 'и' : ''}
                         </span>
                       )}
                     </div>
@@ -449,6 +472,7 @@ export default function ProductionClient({
                                       href={String(v)}
                                       target="_blank"
                                       rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
                                       className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
                                     >
                                       📎 Відкрити макет
@@ -546,71 +570,27 @@ export default function ProductionClient({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {o.production_status === 'pending' && (
-                      <button
-                        type="button"
-                        disabled={updatingId === o.id}
-                        onClick={() => runProductionAction(o.id, 'start')}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-50"
-                      >
-                        {updatingId === o.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Play className="h-3.5 w-3.5" />
-                        )}
-                        Прийняти в роботу
-                      </button>
-                    )}
-
-                    {o.production_status === 'in_progress' && (
-                      <>
-                        {o.production_timer_started_at ? (
-                          <button
-                            type="button"
-                            disabled={updatingId === o.id}
-                            onClick={() => runProductionAction(o.id, 'pause')}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
-                          >
-                            <Pause className="h-3.5 w-3.5" />
-                            Пауза
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={updatingId === o.id}
-                            onClick={() => runProductionAction(o.id, 'resume')}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-                          >
-                            <Play className="h-3.5 w-3.5" />
-                            Продовжити
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={updatingId === o.id}
-                          onClick={() => runProductionAction(o.id, 'done')}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
-                        >
-                          {updatingId === o.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                          )}
-                          Готово (Вироблено)
-                        </button>
-                      </>
-                    )}
-
-                    {o.production_status === 'done' && (
-                      <button
-                        type="button"
-                        disabled={updatingId === o.id}
-                        onClick={() => runProductionAction(o.id, 'reopen')}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                      >
-                        <RotateCcw className="h-3 w-3" /> Повернути в роботу
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedOrderId(o.id);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-2xs transition ${
+                        o.production_status === 'pending'
+                          ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                          : o.production_status === 'in_progress'
+                            ? 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-white/15 dark:hover:bg-white/25'
+                            : 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+                      }`}
+                    >
+                      {o.production_status === 'pending'
+                        ? 'Відкрити картку'
+                        : o.production_status === 'in_progress'
+                          ? 'Робоча картка'
+                          : 'На пакуванні ✓'}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -618,6 +598,364 @@ export default function ProductionClient({
           })}
         </div>
       )}
+
+      {/* PRODUCTION WORK ORDER MODAL (JOB CARD) */}
+      {selectedOrder && (() => {
+        const st = selectedOrder.status_id
+          ? statusMap.get(selectedOrder.status_id)
+          : null;
+        const isOverdue =
+          Boolean(selectedOrder.deadline) &&
+          selectedOrder.production_status !== 'done' &&
+          (selectedOrder.deadline as string) < todayKey;
+        const isToday = selectedOrder.deadline === todayKey;
+        const acceptedName = selectedOrder.production_accepted_by
+          ? profileMap[selectedOrder.production_accepted_by] || 'Виробник'
+          : null;
+        const baseSec = Number(selectedOrder.production_elapsed_seconds) || 0;
+        const liveDelta = selectedOrder.production_timer_started_at
+          ? Math.max(
+              0,
+              Math.floor(
+                (nowMs -
+                  new Date(selectedOrder.production_timer_started_at).getTime()) /
+                  1000
+              )
+            )
+          : 0;
+        const totalSec = baseSec + liveDelta;
+
+        return (
+          <div
+            onClick={() => setSelectedOrderId(null)}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="ios-glass flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-white/80 !bg-white/90 shadow-2xl dark:border-white/15 dark:!bg-[#0d1220]/95 sm:rounded-[28px]"
+            >
+              {/* Modal Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-slate-900/[0.06] px-5 py-4 dark:border-white/10 sm:px-6">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-lg font-extrabold text-slate-900 dark:text-white">
+                      Робоча картка #{selectedOrder.order_number}
+                    </span>
+                    {st && (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold text-slate-800 dark:text-slate-100"
+                        style={{ backgroundColor: `${st.color}25` }}
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: st.color }}
+                        />
+                        {st.name}
+                      </span>
+                    )}
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-0.5 font-mono text-xs font-bold ${
+                        isOverdue
+                          ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                          : isToday
+                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                            : 'bg-slate-900/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-300'
+                      }`}
+                    >
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      {!selectedOrder.deadline
+                        ? 'Без дедлайну'
+                        : isToday
+                          ? 'Сьогодні'
+                          : formatUaDate(selectedOrder.deadline)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Перевірте макети та параметри перед запуском у роботу
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {canOpenOrders && (
+                    <Link
+                      href={`/w/${org.slug}/orders/${selectedOrder.id}`}
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-900/10 bg-white/70 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20"
+                    >
+                      Замовлення <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderId(null)}
+                    className="rounded-xl p-2 text-slate-500 hover:bg-slate-900/5 dark:text-slate-400 dark:hover:bg-white/10"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Scrollable Body */}
+              <div className="flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
+                {/* Status + Timer Banner */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/70 bg-white/60 p-3.5 dark:border-white/10 dark:bg-white/[0.05]">
+                  <div className="flex items-center gap-2 text-xs font-semibold">
+                    {selectedOrder.production_status === 'pending' && (
+                      <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                        <Clock className="h-4 w-4" />
+                        Очікує прийняття в цех
+                      </span>
+                    )}
+                    {selectedOrder.production_status === 'in_progress' && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 ${
+                          selectedOrder.production_timer_started_at
+                            ? 'text-indigo-600 dark:text-indigo-400'
+                            : 'text-amber-600 dark:text-amber-400'
+                        }`}
+                      >
+                        <UserCheck className="h-4 w-4" />
+                        {selectedOrder.production_timer_started_at
+                          ? `В роботі · ${acceptedName}`
+                          : `На паузі · ${acceptedName}`}
+                      </span>
+                    )}
+                    {selectedOrder.production_status === 'done' && (
+                      <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Вироблено та передано на пакування{' '}
+                        {acceptedName ? `(${acceptedName})` : ''}
+                      </span>
+                    )}
+                  </div>
+
+                  {(selectedOrder.production_status !== 'pending' ||
+                    baseSec > 0) && (
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-xs font-extrabold tabular-nums ${
+                        selectedOrder.production_timer_started_at
+                          ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                          : 'bg-slate-900/[0.06] text-slate-700 dark:bg-white/10 dark:text-slate-200'
+                      }`}
+                    >
+                      <Timer className="h-3.5 w-3.5" />
+                      {formatDuration(totalSec)}
+                    </span>
+                  )}
+                </div>
+
+                {/* Items & Mockups */}
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Позиції та макети ({selectedOrder.order_items.length})
+                  </h3>
+
+                  {selectedOrder.order_items.length === 0 ? (
+                    <p className="text-xs text-slate-400">Позиції не вказано</p>
+                  ) : (
+                    selectedOrder.order_items.map((item) => {
+                      const mockupUrl = item.attributes?.['Макет']
+                        ? String(item.attributes['Макет']).trim()
+                        : '';
+                      const attrs = item.attributes
+                        ? Object.entries(item.attributes).filter(
+                            ([k, v]) => k !== 'Макет' && String(v).trim() !== ''
+                          )
+                        : [];
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="space-y-3 rounded-2xl border border-white/75 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.04]"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-sm font-bold text-slate-900 dark:text-white">
+                              {item.name}
+                            </span>
+                            <span className="shrink-0 rounded-xl bg-slate-900 px-2.5 py-1 font-mono text-xs font-extrabold text-white dark:bg-white/15">
+                              × {item.qty}
+                            </span>
+                          </div>
+
+                          {attrs.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {attrs.map(([k, v]) => (
+                                <span
+                                  key={k}
+                                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                                    k === 'Нанесення'
+                                      ? 'bg-indigo-500/15 text-indigo-800 dark:text-indigo-200'
+                                      : 'bg-slate-900/[0.05] text-slate-700 dark:bg-white/10 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {k}:{' '}
+                                  <strong className="text-slate-900 dark:text-white">
+                                    {v}
+                                  </strong>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {mockupUrl ? (
+                            <div className="space-y-2 rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-3 dark:border-indigo-500/25 dark:bg-indigo-500/10">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                                  <FileImage className="h-4 w-4" />
+                                  Прикріплений макет
+                                </span>
+                                <a
+                                  href={mockupUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+                                >
+                                  Відкрити файл
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              </div>
+                              {!failedPreviewUrls[mockupUrl] && (
+                                <a
+                                  href={mockupUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block overflow-hidden rounded-xl border border-white/80 bg-white/70 dark:border-white/10 dark:bg-black/30"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={mockupUrl}
+                                    alt={`Макет ${item.name}`}
+                                    onError={() =>
+                                      setFailedPreviewUrls((prev) => ({
+                                        ...prev,
+                                        [mockupUrl]: true,
+                                      }))
+                                    }
+                                    className="max-h-60 w-full object-contain"
+                                  />
+                                </a>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] font-medium text-slate-400">
+                              Макет до цієї позиції не прикріплений
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {selectedOrder.notes && (
+                  <div className="rounded-2xl border border-amber-300/70 bg-amber-50/70 p-3.5 text-xs text-slate-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-100">
+                    <span className="font-bold">Коментар до замовлення:</span>{' '}
+                    {selectedOrder.notes}
+                  </div>
+                )}
+
+                {(selectedOrder.delivery_city || selectedOrder.ttn) && (
+                  <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <Truck className="h-4 w-4 text-indigo-500" />
+                    <span>
+                      {selectedOrder.delivery_city}
+                      {selectedOrder.ttn ? ` · ТТН ${selectedOrder.ttn}` : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Action Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.06] px-5 py-4 dark:border-white/10 sm:px-6">
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderId(null)}
+                  className="rounded-xl border border-slate-900/10 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-900/5 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+                >
+                  Закрити
+                </button>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedOrder.production_status === 'pending' && (
+                    <button
+                      type="button"
+                      disabled={updatingId === selectedOrder.id}
+                      onClick={() =>
+                        runProductionAction(selectedOrder.id, 'start')
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-500/30 hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      {updatingId === selectedOrder.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Play className="h-4 w-4" />
+                      )}
+                      Прийняти в роботу
+                    </button>
+                  )}
+
+                  {selectedOrder.production_status === 'in_progress' && (
+                    <>
+                      {selectedOrder.production_timer_started_at ? (
+                        <button
+                          type="button"
+                          disabled={updatingId === selectedOrder.id}
+                          onClick={() =>
+                            runProductionAction(selectedOrder.id, 'pause')
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
+                        >
+                          <Pause className="h-4 w-4" />
+                          Пауза
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={updatingId === selectedOrder.id}
+                          onClick={() =>
+                            runProductionAction(selectedOrder.id, 'resume')
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                          <Play className="h-4 w-4" />
+                          Продовжити
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={updatingId === selectedOrder.id}
+                        onClick={() =>
+                          runProductionAction(selectedOrder.id, 'done')
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-500/25 hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        {updatingId === selectedOrder.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4" />
+                        )}
+                        Завершити → на пакування
+                      </button>
+                    </>
+                  )}
+
+                  {selectedOrder.production_status === 'done' && (
+                    <button
+                      type="button"
+                      disabled={updatingId === selectedOrder.id}
+                      onClick={() =>
+                        runProductionAction(selectedOrder.id, 'reopen')
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/10 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-900/5 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> Повернути в роботу
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
