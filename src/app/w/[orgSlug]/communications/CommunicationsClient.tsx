@@ -32,6 +32,7 @@ import {
   Loader2,
   ExternalLink,
   FileText,
+  Trash2,
 } from 'lucide-react';
 
 export interface CallCampaignRow {
@@ -250,6 +251,10 @@ export default function CommunicationsClient({
     teamMembers.filter((m) => m.canCommunications).map((m) => m.userId)
   );
   const [distributing, setDistributing] = useState(false);
+
+  const [deletingCampaign, setDeletingCampaign] =
+    useState<CallCampaignRow | null>(null);
+  const [deletingInProgress, setDeletingInProgress] = useState(false);
 
   const memberNameMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -518,6 +523,52 @@ export default function CommunicationsClient({
     setFeedbackMsg({
       type: 'ok',
       text: `Розподілено ${data.assignedCount} контактів між обраними менеджерами.`,
+    });
+  }
+
+  async function handleDeleteCampaign() {
+    if (!deletingCampaign) return;
+    setDeletingInProgress(true);
+    setFeedbackMsg(null);
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('call_campaigns')
+      .delete()
+      .eq('id', deletingCampaign.id)
+      .eq('org_id', org.id);
+
+    setDeletingInProgress(false);
+    if (error) {
+      setFeedbackMsg({
+        type: 'err',
+        text: `Не вдалося видалити кампанію: ${error.message}`,
+      });
+      return;
+    }
+
+    const removedId = deletingCampaign.id;
+    const removedName = deletingCampaign.name;
+    const nextCampaigns = campaigns.filter((c) => c.id !== removedId);
+    setCampaigns(nextCampaigns);
+    setLeads((prev) => prev.filter((l) => l.campaign_id !== removedId));
+    if (selectedCampaignId === removedId) {
+      setSelectedCampaignId('all');
+      setActiveLeadId(null);
+    }
+    if (placesCampaignId === removedId) {
+      setPlacesCampaignId(nextCampaigns[0]?.id || '');
+    }
+    if (importCampaignId === removedId) {
+      setImportCampaignId(nextCampaigns[0]?.id || '');
+    }
+    if (distCampaignId === removedId) {
+      setDistCampaignId(nextCampaigns[0]?.id || '');
+    }
+    setDeletingCampaign(null);
+    setFeedbackMsg({
+      type: 'ok',
+      text: `Кампанію «${removedName}» видалено.`,
     });
   }
 
@@ -885,9 +936,21 @@ export default function CommunicationsClient({
                             })}
                           </p>
                         </div>
-                        <span className="shrink-0 rounded-full bg-indigo-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                          {progressPct}%
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                            {progressPct}%
+                          </span>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              title="Видалити кампанію"
+                              onClick={() => setDeletingCampaign(c)}
+                              className="rounded-xl p-1.5 text-slate-400 transition hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       {c.script && (
@@ -1883,6 +1946,66 @@ export default function CommunicationsClient({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* MODAL: DELETE CAMPAIGN CONFIRMATION */}
+      {deletingCampaign && (
+        <div
+          onClick={() => !deletingInProgress && setDeletingCampaign(null)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ios-glass w-full max-w-md space-y-4 rounded-t-[28px] !bg-white/95 p-6 shadow-2xl dark:!bg-[#0d1220]/95 sm:rounded-[28px]"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  Видалити кампанію?
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Кампанія{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    «{deletingCampaign.name}»
+                  </strong>{' '}
+                  та всі неконвертовані контакти в ній (
+                  {leads.filter((l) => l.campaign_id === deletingCampaign.id).length}
+                  ) будуть видалені безповоротно.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deletingInProgress}
+                onClick={() => setDeletingCampaign(null)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-900/5"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deletingInProgress}
+                onClick={() => setDeletingCampaign(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                disabled={deletingInProgress}
+                onClick={handleDeleteCampaign}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-5 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {deletingInProgress && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                Видалити кампанію
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
