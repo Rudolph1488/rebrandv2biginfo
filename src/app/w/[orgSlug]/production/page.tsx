@@ -47,7 +47,7 @@ export default async function ProductionPage({
       ? await supabase
           .from('orders')
           .select(
-            'id, order_number, status_id, deadline, notes, ttn, delivery_city, production_status, production_accepted_by, production_accepted_at, production_completed_at, production_elapsed_seconds, production_timer_started_at, created_at, order_items(id, name, qty, attributes)'
+            'id, order_number, status_id, deadline, notes, ttn, delivery_city, production_status, production_accepted_by, production_accepted_at, production_completed_at, production_elapsed_seconds, production_timer_started_at, created_at, updated_at, order_items(id, name, qty, attributes)'
           )
           .eq('org_id', org.id)
           .in('status_id', productionStageIds)
@@ -55,6 +55,39 @@ export default async function ProductionPage({
           .order('updated_at', { ascending: false })
           .limit(300)
       : { data: [], error: null };
+
+  const orderRows = (ordersRes.data || []) as Array<
+    ProductionOrderRow & { updated_at?: string | null }
+  >;
+  const orderIds = orderRows.map((o) => o.id);
+  const arrivedMap = new Map<string, string>();
+
+  if (orderIds.length > 0) {
+    const { data: logs } = await supabase
+      .from('audit_logs')
+      .select('entity_id, created_at, metadata')
+      .eq('org_id', org.id)
+      .eq('entity_type', 'order')
+      .in('entity_id', orderIds)
+      .in('action', ['order.status_changed', 'order.status_and_deduct'])
+      .order('created_at', { ascending: true });
+
+    const prodSet = new Set(productionStageIds);
+    for (const log of logs || []) {
+      if (!log.entity_id || arrivedMap.has(log.entity_id)) continue;
+      const newStatusId = (log.metadata as Record<string, unknown> | null)
+        ?.new_status_id;
+      if (typeof newStatusId === 'string' && prodSet.has(newStatusId)) {
+        arrivedMap.set(log.entity_id, log.created_at);
+      }
+    }
+  }
+
+  const enrichedOrders: ProductionOrderRow[] = orderRows.map((o) => ({
+    ...o,
+    production_arrived_at:
+      arrivedMap.get(o.id) || o.updated_at || o.created_at,
+  }));
 
   const profileMap: Record<string, string> = {};
   for (const m of membersRes.data || []) {
@@ -72,7 +105,7 @@ export default async function ProductionPage({
       currentUserId={user.id}
       canOpenOrders={isAdmin || Boolean(permissions.orders)}
       statuses={statuses}
-      initialOrders={(ordersRes.data || []) as ProductionOrderRow[]}
+      initialOrders={enrichedOrders}
       profileMap={profileMap}
       migrationMissing={migrationMissing}
     />

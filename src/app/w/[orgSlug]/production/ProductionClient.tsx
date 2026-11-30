@@ -39,6 +39,7 @@ export interface ProductionOrderRow {
   production_completed_at: string | null;
   production_elapsed_seconds?: number;
   production_timer_started_at?: string | null;
+  production_arrived_at?: string | null;
   created_at: string;
   order_items: Array<{
     id: string;
@@ -419,6 +420,19 @@ export default function ProductionClient({
                           {mockupCount} макет{mockupCount > 1 ? 'и' : ''}
                         </span>
                       )}
+
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-slate-400 dark:text-slate-500">
+                        <Clock className="h-3 w-3" />
+                        {new Date(
+                          o.production_arrived_at || o.created_at
+                        ).toLocaleString('uk-UA', {
+                          timeZone: 'Europe/Kyiv',
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
                     </div>
 
                     <span
@@ -676,7 +690,21 @@ export default function ProductionClient({
                     </span>
                   </div>
                   <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Перевірте макети та параметри перед запуском у роботу
+                    Прилетіло у виробництво:{' '}
+                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
+                      {new Date(
+                        selectedOrder.production_arrived_at ||
+                          selectedOrder.created_at
+                      ).toLocaleString('uk-UA', {
+                        timeZone: 'Europe/Kyiv',
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>{' '}
+                    · Перевірте макети перед запуском у роботу
                   </p>
                 </div>
 

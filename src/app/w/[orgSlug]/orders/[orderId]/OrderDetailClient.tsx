@@ -376,11 +376,11 @@ export default function OrderDetailClient({
       prev.map((it, i) =>
         i === idx
           ? {
-              ...it,
-              mockupUrls: cleanUrls,
-              mockupUrl: cleanUrls[0] || '',
-              attributes: nextAttrs,
-            }
+            ...it,
+            mockupUrls: cleanUrls,
+            mockupUrl: cleanUrls[0] || '',
+            attributes: nextAttrs,
+          }
           : it
       )
     );
@@ -396,7 +396,7 @@ export default function OrderDetailClient({
         return;
       }
       if (deletedUrl && deletedUrl.startsWith('/api/orders/mockup?path=')) {
-        fetch(deletedUrl, { method: 'DELETE' }).catch(() => {});
+        fetch(deletedUrl, { method: 'DELETE' }).catch(() => { });
       }
       router.refresh();
     }
@@ -520,7 +520,7 @@ export default function OrderDetailClient({
           : 'order.status_changed',
         entity_type: 'order',
         entity_id: order.id,
-        metadata: { stage_name: stageName },
+        metadata: { new_status_id: newStatusId, stage_name: stageName },
         created_at: new Date().toISOString(),
       },
       ...prev,
@@ -582,8 +582,8 @@ export default function OrderDetailClient({
             const chosenNames =
               i.brandingMode === 'apparel'
                 ? printOptions
-                    .filter((o) => i.selectedOptionIds.includes(o.id))
-                    .map((o) => o.name)
+                  .filter((o) => i.selectedOptionIds.includes(o.id))
+                  .map((o) => o.name)
                 : [];
             const dtfNames =
               method === 'dtf'
@@ -995,6 +995,20 @@ export default function OrderDetailClient({
                   const isDone = currIdx > idx && !isCancelled;
                   const isCurrent = currIdx === idx;
                   const accent = st.color || org.primary_color;
+                  const stageLog = auditLogs.find(
+                    (l) =>
+                      (l.action === 'order.status_changed' ||
+                        l.action === 'order.status_and_deduct') &&
+                      (l.metadata?.new_status_id === st.id ||
+                        l.metadata?.stage_name === st.name)
+                  );
+                  const stageTimestamp =
+                    stageLog?.created_at ||
+                    (idx === 0
+                      ? order.created_at
+                      : isCurrent
+                        ? order.updated_at || order.created_at
+                        : null);
 
                   return (
                     <button
@@ -1007,7 +1021,7 @@ export default function OrderDetailClient({
                           setPendingStage(st);
                         }
                       }}
-                      className={`group relative flex min-w-[116px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-3 text-xs font-semibold transition ${
+                      className={`group relative flex min-w-[116px] flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-3 py-2.5 text-xs font-semibold transition ${
                         isCurrent
                           ? 'text-white'
                           : isDone
@@ -1020,16 +1034,35 @@ export default function OrderDetailClient({
                         isCurrent ? { backgroundColor: accent } : undefined
                       }
                     >
-                      {isDone && (
-                        <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5] text-emerald-600 dark:text-emerald-400" />
-                      )}
-                      {!isDone && !isCurrent && (
+                      <span className="inline-flex items-center gap-1.5">
+                        {isDone && (
+                          <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5] text-emerald-600 dark:text-emerald-400" />
+                        )}
+                        {!isDone && !isCurrent && (
+                          <span
+                            className="h-1.5 w-1.5 shrink-0 rounded-full opacity-75"
+                            style={{ backgroundColor: accent }}
+                          />
+                        )}
+                        <span>{st.name}</span>
+                      </span>
+                      {stageTimestamp && (isDone || isCurrent) && (
                         <span
-                          className="h-1.5 w-1.5 shrink-0 rounded-full opacity-75"
-                          style={{ backgroundColor: accent }}
-                        />
+                          className={`font-mono text-[10px] font-medium tabular-nums ${
+                            isCurrent
+                              ? 'text-white/85'
+                              : 'text-emerald-700/75 dark:text-emerald-300/75'
+                          }`}
+                        >
+                          {new Date(stageTimestamp).toLocaleString('uk-UA', {
+                            timeZone: 'Europe/Kyiv',
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
                       )}
-                      <span>{st.name}</span>
                       {isDone && (
                         <span className="absolute inset-x-0 bottom-0 h-[2px] bg-emerald-500/70" />
                       )}
@@ -1273,11 +1306,10 @@ export default function OrderDetailClient({
                                 );
                                 setItems(next);
                               }}
-                              className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
-                                active
-                                  ? 'border-indigo-600 bg-indigo-600 text-white'
-                                  : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
-                              }`}
+                              className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${active
+                                ? 'border-indigo-600 bg-indigo-600 text-white'
+                                : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+                                }`}
                             >
                               {m.label}
                             </button>
@@ -1371,8 +1403,8 @@ export default function OrderDetailClient({
                               onClick={() => {
                                 const matched = item.draftZoneId
                                   ? printZones.find(
-                                      (z) => z.id === item.draftZoneId
-                                    )
+                                    (z) => z.id === item.draftZoneId
+                                  )
                                   : printZones[0];
                                 const zone: DtfZoneDraft = {
                                   printZoneId: matched?.id || null,
@@ -1436,18 +1468,17 @@ export default function OrderDetailClient({
                                   onClick={() => {
                                     const nextIds = active
                                       ? item.selectedOptionIds.filter(
-                                          (id) => id !== opt.id
-                                        )
+                                        (id) => id !== opt.id
+                                      )
                                       : [...item.selectedOptionIds, opt.id];
                                     const next = [...items];
                                     next[idx] = recalcDetailItem(item, nextIds);
                                     setItems(next);
                                   }}
-                                  className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
-                                    active
-                                      ? 'border-indigo-600 bg-indigo-600 text-white'
-                                      : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
-                                  }`}
+                                  className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${active
+                                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+                                    }`}
                                 >
                                   {opt.name} (+{Number(opt.price).toFixed(0)}
                                   {currencySymbol})
@@ -1575,13 +1606,12 @@ export default function OrderDetailClient({
                               );
                             }
                           }}
-                          className={`rounded-2xl border p-3.5 transition ${
-                            isDragOver
-                              ? 'border-dashed border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-500/15'
-                              : isActiveTarget && items.length > 1
-                                ? 'border-indigo-400/70 bg-white/65 dark:border-indigo-400/40 dark:bg-white/[0.06]'
-                                : 'border-white/75 bg-white/55 dark:border-white/10 dark:bg-white/[0.04]'
-                          }`}
+                          className={`rounded-2xl border p-3.5 transition ${isDragOver
+                            ? 'border-dashed border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-500/15'
+                            : isActiveTarget && items.length > 1
+                              ? 'border-indigo-400/70 bg-white/65 dark:border-indigo-400/40 dark:bg-white/[0.06]'
+                              : 'border-white/75 bg-white/55 dark:border-white/10 dark:bg-white/[0.04]'
+                            }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
@@ -1794,205 +1824,205 @@ export default function OrderDetailClient({
             ) : (
               <>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Склад відвантаження
-                </label>
-                <select
-                  value={warehouseId}
-                  onChange={(e) => setWarehouseId(e.target.value)}
-                  className={inputCls}
-                >
-                  <option value="">— Без складу —</option>
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  ТТН Нової Пошти
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    value={ttn}
-                    onChange={(e) => setTtn(e.target.value)}
-                    placeholder="20450000000000"
-                    className={`${inputCls} font-mono`}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCreateTtn}
-                    disabled={
-                      creatingTtn ||
-                      !npCityRef ||
-                      !npWarehouseRef ||
-                      !order.client?.phone
-                    }
-                    title={
-                      !npCityRef || !npWarehouseRef
-                        ? 'Оберіть місто та відділення через пошук Нової Пошти'
-                        : !order.client?.phone
-                          ? 'У клієнта не вказаний телефон'
-                          : 'Згенерувати ТТН в кабінеті Нової Пошти'
-                    }
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-                  >
-                    {creatingTtn && (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    )}
-                    Створити ТТН
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Місто (Нова Пошта)
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    value={deliveryCity}
-                    onChange={(e) => {
-                      setDeliveryCity(e.target.value);
-                      setNpCityRef('');
-                      setNpWarehouseRef('');
-                      setNpWarehouses([]);
-                    }}
-                    placeholder="Київ"
-                    className={inputCls}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSearchNpCity}
-                    disabled={npSearching}
-                    title="Знайти місто в базі Нової Пошти"
-                    className="rounded-xl border border-slate-200 px-3 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                  >
-                    {npSearching ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Search className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-                {npCities.length > 0 && (
-                  <div className="mt-1 max-h-32 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 text-xs dark:border-white/10 dark:bg-[#131722]">
-                    {npCities.map((c) => (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Склад відвантаження
+                    </label>
+                    <select
+                      value={warehouseId}
+                      onChange={(e) => setWarehouseId(e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="">— Без складу —</option>
+                      {warehouses.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                      ТТН Нової Пошти
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        value={ttn}
+                        onChange={(e) => setTtn(e.target.value)}
+                        placeholder="20450000000000"
+                        className={`${inputCls} font-mono`}
+                      />
                       <button
-                        key={c.DeliveryCity}
                         type="button"
-                        onClick={() => {
-                          setDeliveryCity(c.Present);
-                          setNpCityRef(c.DeliveryCity);
+                        onClick={handleCreateTtn}
+                        disabled={
+                          creatingTtn ||
+                          !npCityRef ||
+                          !npWarehouseRef ||
+                          !order.client?.phone
+                        }
+                        title={
+                          !npCityRef || !npWarehouseRef
+                            ? 'Оберіть місто та відділення через пошук Нової Пошти'
+                            : !order.client?.phone
+                              ? 'У клієнта не вказаний телефон'
+                              : 'Згенерувати ТТН в кабінеті Нової Пошти'
+                        }
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                      >
+                        {creatingTtn && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
+                        Створити ТТН
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Місто (Нова Пошта)
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        value={deliveryCity}
+                        onChange={(e) => {
+                          setDeliveryCity(e.target.value);
+                          setNpCityRef('');
                           setNpWarehouseRef('');
                           setNpWarehouses([]);
-                          setNpCities([]);
-                          handleSearchNpWarehouses(c.DeliveryCity);
                         }}
-                        className="block w-full rounded-lg px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-white/10"
+                        placeholder="Київ"
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSearchNpCity}
+                        disabled={npSearching}
+                        title="Знайти місто в базі Нової Пошти"
+                        className="rounded-xl border border-slate-200 px-3 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
                       >
-                        {c.Present}
+                        {npSearching ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Search className="h-4 w-4" />
+                        )}
                       </button>
-                    ))}
+                    </div>
+                    {npCities.length > 0 && (
+                      <div className="mt-1 max-h-32 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 text-xs dark:border-white/10 dark:bg-[#131722]">
+                        {npCities.map((c) => (
+                          <button
+                            key={c.DeliveryCity}
+                            type="button"
+                            onClick={() => {
+                              setDeliveryCity(c.Present);
+                              setNpCityRef(c.DeliveryCity);
+                              setNpWarehouseRef('');
+                              setNpWarehouses([]);
+                              setNpCities([]);
+                              handleSearchNpWarehouses(c.DeliveryCity);
+                            }}
+                            className="block w-full rounded-lg px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-white/10"
+                          >
+                            {c.Present}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Відділення / Поштомат
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    value={deliveryWarehouse}
-                    onChange={(e) => {
-                      setDeliveryWarehouse(e.target.value);
-                      setNpWarehouseRef('');
-                    }}
-                    placeholder="Відділення №5"
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                      Відділення / Поштомат
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        value={deliveryWarehouse}
+                        onChange={(e) => {
+                          setDeliveryWarehouse(e.target.value);
+                          setNpWarehouseRef('');
+                        }}
+                        placeholder="Відділення №5"
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSearchNpWarehouses(npCityRef, deliveryWarehouse)
+                        }
+                        disabled={!npCityRef || npWhSearching}
+                        title={
+                          npCityRef
+                            ? 'Знайти відділення в обраному місті'
+                            : 'Спочатку знайдіть і оберіть місто'
+                        }
+                        className="rounded-xl border border-slate-200 px-3 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                      >
+                        {npWhSearching ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Search className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                    {npWarehouses.length > 0 && (
+                      <div className="mt-1 max-h-36 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 text-xs dark:border-white/10 dark:bg-[#131722]">
+                        {npWarehouses.map((w) => (
+                          <button
+                            key={w.Ref}
+                            type="button"
+                            onClick={() => {
+                              setDeliveryWarehouse(w.Description);
+                              setNpWarehouseRef(w.Ref);
+                              setNpWarehouses([]);
+                            }}
+                            className="block w-full rounded-lg px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-white/10"
+                          >
+                            {w.Description}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Деталі / Нотатки
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
                     className={inputCls}
                   />
+                </div>
+
+                <div className="flex items-center gap-3 pt-1">
                   <button
-                    type="button"
-                    onClick={() =>
-                      handleSearchNpWarehouses(npCityRef, deliveryWarehouse)
-                    }
-                    disabled={!npCityRef || npWhSearching}
-                    title={
-                      npCityRef
-                        ? 'Знайти відділення в обраному місті'
-                        : 'Спочатку знайдіть і оберіть місто'
-                    }
-                    className="rounded-xl border border-slate-200 px-3 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
+                    style={{ backgroundColor: org.primary_color }}
                   >
-                    {npWhSearching ? (
+                    {saving ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Search className="h-4 w-4" />
+                      <Save className="h-4 w-4" />
                     )}
+                    Зберегти зміни
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingDelivery(false)}
+                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-medium text-slate-600 dark:border-white/10 dark:text-slate-300"
+                  >
+                    Скасувати
                   </button>
                 </div>
-                {npWarehouses.length > 0 && (
-                  <div className="mt-1 max-h-36 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 text-xs dark:border-white/10 dark:bg-[#131722]">
-                    {npWarehouses.map((w) => (
-                      <button
-                        key={w.Ref}
-                        type="button"
-                        onClick={() => {
-                          setDeliveryWarehouse(w.Description);
-                          setNpWarehouseRef(w.Ref);
-                          setNpWarehouses([]);
-                        }}
-                        className="block w-full rounded-lg px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-white/10"
-                      >
-                        {w.Description}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Деталі / Нотатки
-              </label>
-              <textarea
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className={inputCls}
-              />
-            </div>
-
-            <div className="flex items-center gap-3 pt-1">
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
-                style={{ backgroundColor: org.primary_color }}
-              >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                Зберегти зміни
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsEditingDelivery(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-medium text-slate-600 dark:border-white/10 dark:text-slate-300"
-              >
-                Скасувати
-              </button>
-            </div>
               </>
             )}
 
@@ -2074,11 +2104,10 @@ export default function OrderDetailClient({
                     type="button"
                     disabled={savingDeadline}
                     onClick={() => handleQuickDeadline(key)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                      active
-                        ? 'bg-indigo-600 text-white'
-                        : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
-                    }`}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${active
+                      ? 'bg-indigo-600 text-white'
+                      : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
+                      }`}
                   >
                     {preset.label}
                   </button>
@@ -2095,13 +2124,12 @@ export default function OrderDetailClient({
               </Link>
               {deadline && (
                 <span
-                  className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                    order.production_status === 'done'
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-                      : order.production_status === 'in_progress'
-                        ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400'
-                        : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
-                  }`}
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${order.production_status === 'done'
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                    : order.production_status === 'in_progress'
+                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400'
+                      : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+                    }`}
                 >
                   {order.production_status === 'done'
                     ? 'Вироблено ✓'
@@ -2438,16 +2466,15 @@ export default function OrderDetailClient({
                       needsDeadline ? modalDeadline : undefined
                     )
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                    isCancelTarget ? 'bg-red-600 hover:bg-red-700' : ''
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${isCancelTarget ? 'bg-red-600 hover:bg-red-700' : ''
+                    }`}
                   style={
                     isCancelTarget
                       ? undefined
                       : {
-                          backgroundColor:
-                            pendingStage.color || org.primary_color,
-                        }
+                        backgroundColor:
+                          pendingStage.color || org.primary_color,
+                      }
                   }
                 >
                   {changingStage ? (

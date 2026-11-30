@@ -37,6 +37,7 @@ export interface Organization {
     markup_multiplier?: number;
   } | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface OrganizationMember {
@@ -70,6 +71,7 @@ export interface ClientRecord {
   np_warehouse_name: string | null;
   notes: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export type BrandingMode = 'none' | 'apparel' | 'sublimation';
@@ -82,6 +84,7 @@ export interface ProductCategoryRecord {
   branding_mode: BrandingMode;
   position: number;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface PrintZoneRecord {
@@ -93,6 +96,7 @@ export interface PrintZoneRecord {
   position: number;
   is_active: boolean;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface OrderItemBrandingRecord {
@@ -111,6 +115,7 @@ export interface OrderItemBrandingRecord {
   unit_cost: number;
   unit_price: number;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface ProductRecord {
@@ -125,6 +130,7 @@ export interface ProductRecord {
   unit: string;
   is_active: boolean;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface PrintOptionRecord {
@@ -136,6 +142,7 @@ export interface PrintOptionRecord {
   is_active: boolean;
   position: number;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface OrderRecord {
@@ -161,6 +168,7 @@ export interface OrderRecord {
   production_elapsed_seconds?: number;
   production_timer_started_at?: string | null;
   created_at: string;
+  updated_at?: string;
   client?: { id: string; contact_person: string; phone: string | null } | null;
   status?: OrderStatus | null;
   order_items?: Array<{
@@ -181,6 +189,7 @@ export interface CashflowRecord {
   comment: string | null;
   occurred_at: string;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface WarehouseRecord {
@@ -196,6 +205,7 @@ export interface WarehouseRecord {
   min_stock_alert: boolean;
   is_active: boolean;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface WarehouseStockRecord {
@@ -223,6 +233,7 @@ export interface StockMovementRecord {
   unit_cost: number;
   comment: string | null;
   created_at: string;
+  updated_at?: string;
   product?: { name: string; unit: string } | null;
   warehouse?: { name: string } | null;
   target_warehouse?: { name: string } | null;
@@ -238,4 +249,5 @@ export interface AuditLogRecord {
   entity_id: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
+  updated_at?: string;
 }
