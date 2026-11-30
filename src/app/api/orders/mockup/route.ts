@@ -100,11 +100,41 @@ export async function GET(request: Request) {
     return new NextResponse('Not found', { status: 404 });
   }
 
-  const arrayBuffer = await data.arrayBuffer();
-  return new NextResponse(arrayBuffer, {
+  const buffer = Buffer.from(await data.arrayBuffer());
+  return new NextResponse(buffer, {
     headers: {
       'Content-Type': data.type || 'image/webp',
       'Cache-Control': 'private, max-age=86400',
     },
   });
+}
+
+export async function DELETE(request: Request) {
+  const ctx = await getUserContext();
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const path = searchParams.get('path') || '';
+  const orgId = path.split('/')[0];
+
+  if (!orgId || path.includes('..')) {
+    return NextResponse.json({ error: 'Invalid path' }, { status: 400 });
+  }
+
+  const membership = ctx.memberships.find((m) => m.org_id === orgId);
+  const canDelete =
+    ctx.profile?.is_super_admin ||
+    membership?.role === 'owner' ||
+    membership?.role === 'admin' ||
+    Boolean(membership?.permissions?.orders);
+
+  if (!canDelete) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  const admin = createAdminClient();
+  await admin.storage.from('order-files').remove([path]);
+  return NextResponse.json({ ok: true });
 }

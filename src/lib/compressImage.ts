@@ -4,7 +4,7 @@
  */
 export async function compressMockupToWebp(file: File): Promise<File> {
   const bitmap = await createImageBitmap(file);
-  const maxDim = 800;
+  const maxDim = 720;
   const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -21,7 +21,7 @@ export async function compressMockupToWebp(file: File): Promise<File> {
   bitmap.close();
 
   const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, 'image/webp', 0.72)
+    canvas.toBlob(resolve, 'image/webp', 0.65)
   );
 
   if (!blob) return file;

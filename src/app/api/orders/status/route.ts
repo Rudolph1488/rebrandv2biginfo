@@ -3,6 +3,7 @@ import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendOrgPushNotification } from '@/lib/push';
 import { recordAuditLog } from '@/lib/audit';
+import { extractMockupUrls } from '@/lib/mockups';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -71,11 +72,9 @@ export async function POST(request: Request) {
       (s) => s.id === newStatusId
     );
     const hasMockup = Boolean(
-      (orderItemsMeta || []).some((it) => {
-        if (!it.attributes || typeof it.attributes !== 'object') return false;
-        const val = (it.attributes as Record<string, unknown>)['Макет'];
-        return typeof val === 'string' && val.trim() !== '';
-      })
+      (orderItemsMeta || []).some(
+        (it) => extractMockupUrls(it.attributes as Record<string, unknown> | null).length > 0
+      )
     );
     const effectiveDeadline = cleanDeadline || orderMeta.deadline;
 

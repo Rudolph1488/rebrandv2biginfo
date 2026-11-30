@@ -994,6 +994,7 @@ export default function OrdersClient({
                                 ([k, v]) =>
                                   k !== 'Артикул' &&
                                   k !== 'Макет' &&
+                                  k !== 'Макети' &&
                                   String(v).trim() !== ''
                               )
                               .map(([k, v]) => `${k}: ${v}`)
@@ -1182,6 +1183,7 @@ export default function OrdersClient({
                                     ([k, v]) =>
                                       k !== 'Артикул' &&
                                       k !== 'Макет' &&
+                                      k !== 'Макети' &&
                                       String(v).trim() !== ''
                                   )
                                   .map(([k, v]) => `${k}: ${v}`)

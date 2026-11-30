@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { extractMockupUrls } from '@/lib/mockups';
 import type { OrderStatus, Organization } from '@/types/crm';
 import {
   ArrowRight,
@@ -363,9 +364,10 @@ export default function ProductionClient({
               ? profileMap[o.production_accepted_by] || 'Виробник'
               : null;
 
-            const mockupCount = o.order_items.filter((it) =>
-              Boolean(it.attributes?.['Макет'] && String(it.attributes['Макет']).trim() !== '')
-            ).length;
+            const mockupCount = o.order_items.reduce(
+              (sum, it) => sum + extractMockupUrls(it.attributes).length,
+              0
+            );
 
             return (
               <div
@@ -445,9 +447,13 @@ export default function ProductionClient({
                       <p className="text-xs text-slate-400">Позиції не вказано</p>
                     ) : (
                       o.order_items.map((item) => {
+                        const itemMockups = extractMockupUrls(item.attributes);
                         const attrs = item.attributes
                           ? Object.entries(item.attributes).filter(
-                              ([, v]) => String(v).trim() !== ''
+                              ([k, v]) =>
+                                k !== 'Макет' &&
+                                k !== 'Макети' &&
+                                String(v).trim() !== ''
                             )
                           : [];
                         return (
@@ -463,37 +469,36 @@ export default function ProductionClient({
                                 × {item.qty}
                               </span>
                             </div>
-                            {attrs.length > 0 && (
+                            {(attrs.length > 0 || itemMockups.length > 0) && (
                               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                {attrs.map(([k, v]) =>
-                                  k === 'Макет' ? (
-                                    <a
-                                      key={k}
-                                      href={String(v)}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
-                                    >
-                                      📎 Відкрити макет
-                                      <ExternalLink className="h-3 w-3" />
-                                    </a>
-                                  ) : (
-                                    <span
-                                      key={k}
-                                      className={`rounded-md px-2 py-0.5 text-[11px] font-medium shadow-2xs ${
-                                        k === 'Нанесення'
-                                          ? 'bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200'
-                                          : 'bg-white text-slate-600 dark:bg-[#131722] dark:text-slate-300'
-                                      }`}
-                                    >
-                                      {k}:{' '}
-                                      <strong className="text-slate-900 dark:text-white">
-                                        {v}
-                                      </strong>
-                                    </span>
-                                  )
-                                )}
+                                {attrs.map(([k, v]) => (
+                                  <span
+                                    key={k}
+                                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium shadow-2xs ${
+                                      k === 'Нанесення'
+                                        ? 'bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200'
+                                        : 'bg-white text-slate-600 dark:bg-[#131722] dark:text-slate-300'
+                                    }`}
+                                  >
+                                    {k}:{' '}
+                                    <strong className="text-slate-900 dark:text-white">
+                                      {v}
+                                    </strong>
+                                  </span>
+                                ))}
+                                {itemMockups.map((url, mIdx) => (
+                                  <a
+                                    key={url}
+                                    href={url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                                  >
+                                    📎 Макет{itemMockups.length > 1 ? ` #${mIdx + 1}` : ''}
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                ))}
                               </div>
                             )}
                           </div>
@@ -753,12 +758,13 @@ export default function ProductionClient({
                     <p className="text-xs text-slate-400">Позиції не вказано</p>
                   ) : (
                     selectedOrder.order_items.map((item) => {
-                      const mockupUrl = item.attributes?.['Макет']
-                        ? String(item.attributes['Макет']).trim()
-                        : '';
+                      const itemMockups = extractMockupUrls(item.attributes);
                       const attrs = item.attributes
                         ? Object.entries(item.attributes).filter(
-                            ([k, v]) => k !== 'Макет' && String(v).trim() !== ''
+                            ([k, v]) =>
+                              k !== 'Макет' &&
+                              k !== 'Макети' &&
+                              String(v).trim() !== ''
                           )
                         : [];
 
@@ -796,44 +802,56 @@ export default function ProductionClient({
                             </div>
                           )}
 
-                          {mockupUrl ? (
+                          {itemMockups.length > 0 ? (
                             <div className="space-y-2 rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-3 dark:border-indigo-500/25 dark:bg-indigo-500/10">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                                  <FileImage className="h-4 w-4" />
-                                  Прикріплений макет
-                                </span>
-                                <a
-                                  href={mockupUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
-                                >
-                                  Відкрити файл
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                                <FileImage className="h-4 w-4" />
+                                Прикріплені макети ({itemMockups.length})
+                              </span>
+                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                {itemMockups.map((mockupUrl, mIdx) => (
+                                  <div
+                                    key={mockupUrl}
+                                    className="overflow-hidden rounded-xl border border-white/80 bg-white/75 dark:border-white/10 dark:bg-black/30"
+                                  >
+                                    {!failedPreviewUrls[mockupUrl] && (
+                                      <a
+                                        href={mockupUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="block"
+                                      >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                          src={mockupUrl}
+                                          alt={`Макет #${mIdx + 1} ${item.name}`}
+                                          onError={() =>
+                                            setFailedPreviewUrls((prev) => ({
+                                              ...prev,
+                                              [mockupUrl]: true,
+                                            }))
+                                          }
+                                          className="max-h-48 w-full object-contain"
+                                        />
+                                      </a>
+                                    )}
+                                    <div className="flex items-center justify-between border-t border-slate-900/[0.06] px-2.5 py-1.5 text-[11px] dark:border-white/10">
+                                      <span className="font-mono font-bold text-slate-500">
+                                        Макет #{mIdx + 1}
+                                      </span>
+                                      <a
+                                        href={mockupUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                                      >
+                                        Відкрити
+                                        <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                    </div>
+                                  </div>
+                                ))}
                               </div>
-                              {!failedPreviewUrls[mockupUrl] && (
-                                <a
-                                  href={mockupUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="block overflow-hidden rounded-xl border border-white/80 bg-white/70 dark:border-white/10 dark:bg-black/30"
-                                >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={mockupUrl}
-                                    alt={`Макет ${item.name}`}
-                                    onError={() =>
-                                      setFailedPreviewUrls((prev) => ({
-                                        ...prev,
-                                        [mockupUrl]: true,
-                                      }))
-                                    }
-                                    className="max-h-60 w-full object-contain"
-                                  />
-                                </a>
-                              )}
                             </div>
                           ) : (
                             <p className="text-[11px] font-medium text-slate-400">

@@ -1,11 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { compressMockupToWebp } from '@/lib/compressImage';
 import { calculateDtfNesting } from '@/lib/dtfCalculator';
+import {
+  applyMockupUrlsToAttributes,
+  extractMockupUrls,
+} from '@/lib/mockups';
 import { recordClientAuditLog } from '@/lib/clientAudit';
 import type {
   AuditLogRecord,
@@ -69,6 +73,7 @@ interface ItemDraft {
   draftW: number | '';
   draftH: number | '';
   mockupUrl: string;
+  mockupUrls: string[];
   attributes?: Record<string, string> | null;
 }
 
@@ -90,6 +95,7 @@ function emptyDetailItem(firstZone?: PrintZoneRecord): ItemDraft {
     draftW: firstZone ? Number(firstZone.default_width_cm) : 10,
     draftH: firstZone ? Number(firstZone.default_height_cm) : 10,
     mockupUrl: '',
+    mockupUrls: [],
   };
 }
 
@@ -160,6 +166,10 @@ export default function OrderDetailClient({
   const [failedMockupPreviews, setFailedMockupPreviews] = useState<
     Record<string, boolean>
   >({});
+  const [activeMockupIdx, setActiveMockupIdx] = useState(0);
+  const [dragOverMockupIdx, setDragOverMockupIdx] = useState<number | null>(
+    null
+  );
 
   const [items, setItems] = useState<ItemDraft[]>(() => {
     if (initialItems.length === 0) return [emptyDetailItem(printZones[0])];
@@ -213,6 +223,7 @@ export default function OrderDetailClient({
         ? Number(matchedProd.cost_price ?? 0) || 0
         : Math.max(0, Number(it.unit_cost) - brandingCostSum);
 
+      const itemMockups = extractMockupUrls(it.attributes);
       return {
         ...emptyDetailItem(printZones[0]),
         id: it.id,
@@ -227,7 +238,8 @@ export default function OrderDetailClient({
         apparelMethod,
         dtfZones,
         selectedOptionIds,
-        mockupUrl: it.attributes?.['Макет'] || '',
+        mockupUrl: itemMockups[0] || '',
+        mockupUrls: itemMockups,
         attributes: it.attributes,
       };
     });
@@ -348,18 +360,30 @@ export default function OrderDetailClient({
     setItems(next);
   }
 
-  async function saveItemMockup(idx: number, url: string) {
-    const cleanUrl = url.trim();
+  async function saveItemMockups(
+    idx: number,
+    nextUrls: string[],
+    deletedUrl?: string
+  ) {
+    const cleanUrls = Array.from(
+      new Set(nextUrls.map((u) => u.trim()).filter(Boolean))
+    );
     const target = items[idx];
     if (!target) return;
 
-    const nextAttrs = { ...(target.attributes || {}) };
-    if (cleanUrl) nextAttrs['Макет'] = cleanUrl;
-    else delete nextAttrs['Макет'];
-
-    const next = [...items];
-    next[idx] = { ...target, mockupUrl: cleanUrl, attributes: nextAttrs };
-    setItems(next);
+    const nextAttrs = applyMockupUrlsToAttributes(target.attributes, cleanUrls);
+    setItems((prev) =>
+      prev.map((it, i) =>
+        i === idx
+          ? {
+              ...it,
+              mockupUrls: cleanUrls,
+              mockupUrl: cleanUrls[0] || '',
+              attributes: nextAttrs,
+            }
+          : it
+      )
+    );
 
     if (target.id && !target.id.startsWith('new-')) {
       const supabase = createClient();
@@ -371,32 +395,84 @@ export default function OrderDetailClient({
         setErrorMsg(`Не вдалося зберегти макет: ${error.message}`);
         return;
       }
+      if (deletedUrl && deletedUrl.startsWith('/api/orders/mockup?path=')) {
+        fetch(deletedUrl, { method: 'DELETE' }).catch(() => {});
+      }
       router.refresh();
     }
   }
 
-  async function handleDetailMockupUpload(idx: number, file: File) {
+  async function handleDetailMockupUpload(
+    idx: number,
+    files: File | FileList | File[]
+  ) {
+    const fileArr = files instanceof File ? [files] : Array.from(files);
+    const imageFiles = fileArr.filter(
+      (f) => f.type.startsWith('image/') || f.size > 0
+    );
+    if (imageFiles.length === 0) return;
+
     setUploadingMockupIdx(idx);
     setErrorMsg(null);
     try {
-      const compressed = await compressMockupToWebp(file);
-      const fd = new FormData();
-      fd.append('orgId', org.id);
-      fd.append('file', compressed);
-      const res = await fetch('/api/orders/mockup', {
-        method: 'POST',
-        body: fd,
-      });
-      const data = await res.json();
-      if (res.ok && data.url) {
-        await saveItemMockup(idx, data.url);
-      } else {
-        setErrorMsg(data.error || 'Не вдалося завантажити макет');
+      const uploadedUrls: string[] = [];
+      for (const file of imageFiles) {
+        const compressed = await compressMockupToWebp(file);
+        const fd = new FormData();
+        fd.append('orgId', org.id);
+        fd.append('file', compressed);
+        const res = await fetch('/api/orders/mockup', {
+          method: 'POST',
+          body: fd,
+        });
+        const data = await res.json();
+        if (res.ok && data.url) {
+          uploadedUrls.push(data.url);
+        } else {
+          setErrorMsg(data.error || 'Не вдалося завантажити макет');
+        }
+      }
+      if (uploadedUrls.length > 0) {
+        const existing = items[idx]?.mockupUrls || [];
+        await saveItemMockups(idx, [...existing, ...uploadedUrls]);
       }
     } finally {
       setUploadingMockupIdx(null);
     }
   }
+
+  const uploadMockupRef = useRef(handleDetailMockupUpload);
+  useEffect(() => {
+    uploadMockupRef.current = handleDetailMockupUpload;
+  });
+
+  useEffect(() => {
+    function onWindowPaste(e: ClipboardEvent) {
+      if (items.length === 0) return;
+      const clipboardItems = e.clipboardData?.items;
+      if (!clipboardItems) return;
+
+      const pastedImages: File[] = [];
+      for (let i = 0; i < clipboardItems.length; i++) {
+        const ci = clipboardItems[i];
+        if (ci.kind === 'file' && ci.type.startsWith('image/')) {
+          const f = ci.getAsFile();
+          if (f) pastedImages.push(f);
+        }
+      }
+      if (pastedImages.length === 0) return;
+
+      e.preventDefault();
+      const targetIdx =
+        activeMockupIdx >= 0 && activeMockupIdx < items.length
+          ? activeMockupIdx
+          : 0;
+      uploadMockupRef.current(targetIdx, pastedImages);
+    }
+
+    window.addEventListener('paste', onWindowPaste);
+    return () => window.removeEventListener('paste', onWindowPaste);
+  }, [activeMockupIdx, items.length]);
 
   async function handleStatusChange(
     newStatusId: string,
@@ -517,8 +593,14 @@ export default function OrderDetailClient({
             if (allPrint.length > 0) attrs['Нанесення'] = allPrint.join(', ');
             else delete attrs['Нанесення'];
 
-            if (i.mockupUrl.trim()) attrs['Макет'] = i.mockupUrl.trim();
-            else delete attrs['Макет'];
+            const syncedAttrs = applyMockupUrlsToAttributes(
+              attrs,
+              i.mockupUrls.length > 0
+                ? i.mockupUrls
+                : i.mockupUrl.trim()
+                  ? [i.mockupUrl.trim()]
+                  : []
+            );
 
             return {
               org_id: org.id,
@@ -528,7 +610,7 @@ export default function OrderDetailClient({
               qty: Number(i.qty) || 1,
               unit_price: Number(i.unit_price) || 0,
               unit_cost: Number(i.unit_cost) || 0,
-              attributes: attrs,
+              attributes: syncedAttrs,
             };
           })
         )
@@ -1008,16 +1090,28 @@ export default function OrderDetailClient({
                         {item.name || 'Товар'}
                       </p>
                       {item.attributes &&
-                        Object.keys(item.attributes).length > 0 && (
+                        Object.entries(item.attributes).some(
+                          ([k, v]) =>
+                            k !== 'Макет' &&
+                            k !== 'Макети' &&
+                            String(v).trim() !== ''
+                        ) && (
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {Object.entries(item.attributes).map(([k, v]) => (
-                              <span
-                                key={k}
-                                className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300"
-                              >
-                                {k}: <strong className="text-slate-900 dark:text-white">{v}</strong>
-                              </span>
-                            ))}
+                            {Object.entries(item.attributes)
+                              .filter(
+                                ([k, v]) =>
+                                  k !== 'Макет' &&
+                                  k !== 'Макети' &&
+                                  String(v).trim() !== ''
+                              )
+                              .map(([k, v]) => (
+                                <span
+                                  key={k}
+                                  className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300"
+                                >
+                                  {k}: <strong className="text-slate-900 dark:text-white">{v}</strong>
+                                </span>
+                              ))}
                           </div>
                         )}
                       {(() => {
@@ -1413,17 +1507,26 @@ export default function OrderDetailClient({
 
           {/* Mockups Block */}
           {(() => {
-            const attachedCount = items.filter((i) =>
-              Boolean(i.mockupUrl.trim())
+            const totalMockups = items.reduce(
+              (sum, i) => sum + i.mockupUrls.length,
+              0
+            );
+            const itemsWithMockup = items.filter(
+              (i) => i.mockupUrls.length > 0
             ).length;
             return (
               <div className="ios-glass space-y-4 rounded-[26px] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                    <FileImage className="h-4 w-4 text-indigo-500" />
-                    Макети до замовлення ({attachedCount}/{items.length})
-                  </h2>
-                  {attachedCount > 0 ? (
+                  <div>
+                    <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                      <FileImage className="h-4 w-4 text-indigo-500" />
+                      Макети до замовлення ({totalMockups})
+                    </h2>
+                    <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      Підтримується <kbd className="rounded bg-slate-900/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">Ctrl+V</kbd> після <kbd className="rounded bg-slate-900/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">Win+Shift+S</kbd>, перетягування та кілька фото (перед/зад/бік). Стискається в WebP ~20 КБ.
+                    </p>
+                  </div>
+                  {itemsWithMockup > 0 ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                       <Check className="h-3 w-3" /> Готово до підтвердження
                     </span>
@@ -1441,118 +1544,195 @@ export default function OrderDetailClient({
                 ) : (
                   <div className="space-y-3">
                     {items.map((item, idx) => {
-                      const url = item.mockupUrl.trim();
+                      const urls = item.mockupUrls;
                       const draftUrl = mockupUrlDrafts[idx] ?? '';
+                      const isActiveTarget = activeMockupIdx === idx;
+                      const isDragOver = dragOverMockupIdx === idx;
+
                       return (
                         <div
                           key={item.id || idx}
-                          className="rounded-2xl border border-white/75 bg-white/55 p-3.5 dark:border-white/10 dark:bg-white/[0.04]"
+                          onClick={() => setActiveMockupIdx(idx)}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            if (dragOverMockupIdx !== idx) {
+                              setDragOverMockupIdx(idx);
+                            }
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverMockupIdx === idx) {
+                              setDragOverMockupIdx(null);
+                            }
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setDragOverMockupIdx(null);
+                            setActiveMockupIdx(idx);
+                            if (e.dataTransfer.files?.length) {
+                              handleDetailMockupUpload(
+                                idx,
+                                e.dataTransfer.files
+                              );
+                            }
+                          }}
+                          className={`rounded-2xl border p-3.5 transition ${
+                            isDragOver
+                              ? 'border-dashed border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-500/15'
+                              : isActiveTarget && items.length > 1
+                                ? 'border-indigo-400/70 bg-white/65 dark:border-indigo-400/40 dark:bg-white/[0.06]'
+                                : 'border-white/75 bg-white/55 dark:border-white/10 dark:bg-white/[0.04]'
+                          }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                                {item.name}
-                              </p>
+                              <div className="flex items-center gap-2">
+                                <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                                  {item.name}
+                                </p>
+                                {items.length > 1 && isActiveTarget && (
+                                  <span className="rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                                    Активно для Ctrl+V
+                                  </span>
+                                )}
+                              </div>
                               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                                Кількість: {item.qty} шт
+                                Кількість: {item.qty} шт · Макетів: {urls.length}
                               </p>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {url && (
-                                <>
-                                  <a
-                                    href={url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700"
-                                  >
-                                    Відкрити <ExternalLink className="h-3 w-3" />
-                                  </a>
-                                  <button
-                                    type="button"
-                                    onClick={() => saveItemMockup(idx, '')}
-                                    title="Видалити макет"
-                                    className="rounded-xl p-1.5 text-slate-400 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </>
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white/80 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20">
+                              {uploadingMockupIdx === idx ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-500" />
+                              ) : (
+                                <ImagePlus className="h-3.5 w-3.5 text-indigo-500" />
                               )}
-                              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white/80 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20">
-                                {uploadingMockupIdx === idx ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <ImagePlus className="h-3.5 w-3.5 text-indigo-500" />
-                                )}
-                                <span>{url ? 'Замінити' : 'Завантажити макет'}</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  className="hidden"
-                                  disabled={uploadingMockupIdx === idx}
-                                  onChange={(e) => {
-                                    const f = e.target.files?.[0];
-                                    if (f) handleDetailMockupUpload(idx, f);
-                                    e.target.value = '';
-                                  }}
-                                />
-                              </label>
-                            </div>
+                              <span>
+                                {urls.length > 0
+                                  ? '+ Додати ще фото'
+                                  : 'Завантажити макети'}
+                              </span>
+                              <input
+                                type="file"
+                                multiple
+                                accept="image/*"
+                                className="hidden"
+                                disabled={uploadingMockupIdx === idx}
+                                onChange={(e) => {
+                                  if (e.target.files?.length) {
+                                    handleDetailMockupUpload(
+                                      idx,
+                                      e.target.files
+                                    );
+                                  }
+                                  e.target.value = '';
+                                }}
+                              />
+                            </label>
                           </div>
 
-                          {url ? (
-                            !failedMockupPreviews[url] && (
-                              <a
-                                href={url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="mt-3 block overflow-hidden rounded-xl border border-white/80 bg-white/70 dark:border-white/10 dark:bg-black/30"
-                              >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={url}
-                                  alt={`Макет ${item.name}`}
-                                  onError={() =>
-                                    setFailedMockupPreviews((prev) => ({
-                                      ...prev,
-                                      [url]: true,
-                                    }))
-                                  }
-                                  className="max-h-48 w-full object-contain"
-                                />
-                              </a>
-                            )
-                          ) : (
-                            <div className="mt-2.5 flex items-center gap-2">
-                              <input
-                                type="url"
-                                value={draftUrl}
-                                onChange={(e) =>
-                                  setMockupUrlDrafts((prev) => ({
-                                    ...prev,
-                                    [idx]: e.target.value,
-                                  }))
-                                }
-                                placeholder="Або вставте посилання на макет (Drive, Figma, Telegram)..."
-                                className="w-full rounded-xl border border-white/80 bg-white/75 px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
-                              />
-                              <button
-                                type="button"
-                                disabled={!draftUrl.trim()}
-                                onClick={async () => {
-                                  await saveItemMockup(idx, draftUrl);
-                                  setMockupUrlDrafts((prev) => ({
-                                    ...prev,
-                                    [idx]: '',
-                                  }));
-                                }}
-                                className="shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-white/15"
-                              >
-                                Зберегти
-                              </button>
+                          {/* Multi-mockup thumbnail grid */}
+                          {urls.length > 0 && (
+                            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                              {urls.map((url, mIdx) => (
+                                <div
+                                  key={url}
+                                  className="group relative overflow-hidden rounded-xl border border-white/80 bg-white/75 dark:border-white/10 dark:bg-black/30"
+                                >
+                                  <div className="flex items-center justify-between border-b border-slate-900/[0.06] px-2 py-1 text-[10px] dark:border-white/10">
+                                    <span className="font-mono font-bold text-slate-500">
+                                      #{mIdx + 1}
+                                    </span>
+                                    <div className="flex items-center gap-1">
+                                      <a
+                                        href={url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title="Відкрити"
+                                        className="rounded p-0.5 text-indigo-600 hover:bg-indigo-500/10 dark:text-indigo-400"
+                                      >
+                                        <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                      <button
+                                        type="button"
+                                        title="Видалити макет"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          saveItemMockups(
+                                            idx,
+                                            urls.filter((u) => u !== url),
+                                            url
+                                          );
+                                        }}
+                                        className="rounded p-0.5 text-slate-400 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+                                      >
+                                        <Trash2 className="h-3 w-3" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                  {!failedMockupPreviews[url] ? (
+                                    <a
+                                      href={url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="block p-1.5"
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={url}
+                                        alt={`Макет #${mIdx + 1} ${item.name}`}
+                                        onError={() =>
+                                          setFailedMockupPreviews((prev) => ({
+                                            ...prev,
+                                            [url]: true,
+                                          }))
+                                        }
+                                        className="h-32 w-full rounded-lg object-contain"
+                                      />
+                                    </a>
+                                  ) : (
+                                    <a
+                                      href={url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="flex h-20 items-center justify-center px-2 text-center text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                                    >
+                                      Відкрити файл ↗
+                                    </a>
+                                  )}
+                                </div>
+                              ))}
                             </div>
                           )}
+
+                          {/* URL Input for external links */}
+                          <div className="mt-2.5 flex items-center gap-2">
+                            <input
+                              type="url"
+                              value={draftUrl}
+                              onChange={(e) =>
+                                setMockupUrlDrafts((prev) => ({
+                                  ...prev,
+                                  [idx]: e.target.value,
+                                }))
+                              }
+                              placeholder="Вставте скрін (Ctrl+V) або посилання на макет (Drive, Figma)..."
+                              className="w-full rounded-xl border border-white/80 bg-white/75 px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={!draftUrl.trim()}
+                              onClick={async () => {
+                                await saveItemMockups(idx, [...urls, draftUrl]);
+                                setMockupUrlDrafts((prev) => ({
+                                  ...prev,
+                                  [idx]: '',
+                                }));
+                              }}
+                              className="shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-white/15"
+                            >
+                              Додати
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -2127,7 +2307,9 @@ export default function OrderDetailClient({
       {pendingStage && (() => {
         const currentStage = statuses.find((s) => s.id === statusId);
         const isCancelTarget = /скасов/i.test(pendingStage.name);
-        const hasAnyMockup = items.some((i) => Boolean(i.mockupUrl.trim()));
+        const hasAnyMockup = items.some(
+          (i) => i.mockupUrls.length > 0 || Boolean(i.mockupUrl.trim())
+        );
         const needsMockup =
           pendingStage.position > 0 && !isCancelTarget && !hasAnyMockup;
         const needsDeadline =
