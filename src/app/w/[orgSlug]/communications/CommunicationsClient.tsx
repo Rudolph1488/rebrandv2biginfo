@@ -39,10 +39,12 @@ export interface CallCampaignRow {
   id: string;
   org_id: string;
   name: string;
+  category?: string | null;
   script: string | null;
   kp_template: string | null;
   source_type: string;
   deadline?: string | null;
+  assigned_user_ids?: string[];
   created_at: string;
 }
 
@@ -58,6 +60,7 @@ export interface CallLeadRow {
   id: string;
   org_id: string;
   campaign_id: string;
+  category?: string | null;
   company_name: string;
   contact_person: string | null;
   phone: string | null;
@@ -116,6 +119,110 @@ const STATUS_META: Record<
     badgeCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   },
 };
+
+function ScriptRenderer({ script }: { script: string | null | undefined }) {
+  if (!script || !script.trim()) {
+    return (
+      <div className="rounded-2xl border border-white/75 bg-white/55 p-4 text-xs leading-relaxed text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
+        Скрипт для цієї кампанії ще не задано.
+      </div>
+    );
+  }
+
+  // Insert line breaks before glued markers like "Мета:", "Менеджер:", "(Чекаємо", and numbered steps "2. "
+  const normalized = script
+    .replace(/\r\n/g, '\n')
+    .replace(/([^\n])((?:\d{1,2})\.\s+[А-ЯІЇЄҐA-Z])/g, '$1\n\n$2')
+    .replace(
+      /([^\n])((?:Мета|Менеджер|Клієнт|Важливо|Заперечення|Підказка)\s*:)/gi,
+      '$1\n$2'
+    )
+    .replace(/([^\n])(\(Чекаємо[^)]*\))/gi, '$1\n$2');
+
+  const blocks = normalized
+    .split(/\n{2,}/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  return (
+    <div className="max-h-[460px] space-y-3 overflow-y-auto pr-1">
+      {blocks.map((block, bIdx) => {
+        const lines = block
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const firstLine = lines[0] || '';
+        const stepMatch = firstLine.match(/^(\d{1,2})\.\s+(.+)$/);
+        const restLines = stepMatch ? lines.slice(1) : lines;
+
+        return (
+          <div
+            key={bIdx}
+            className="space-y-2 rounded-2xl border border-white/75 bg-white/60 p-3.5 dark:border-white/10 dark:bg-white/[0.05]"
+          >
+            {stepMatch && (
+              <div className="flex items-center gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-indigo-600 font-mono text-[11px] font-extrabold text-white">
+                  {stepMatch[1]}
+                </span>
+                <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                  {stepMatch[2]}
+                </h4>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              {restLines.map((line, lIdx) => {
+                if (/^Мета\s*:/i.test(line)) {
+                  return (
+                    <div
+                      key={lIdx}
+                      className="rounded-xl bg-teal-500/12 px-3 py-1.5 text-[11px] font-semibold text-teal-800 dark:text-teal-200"
+                    >
+                      🎯 {line}
+                    </div>
+                  );
+                }
+                if (/^Менеджер\s*:/i.test(line)) {
+                  const speech = line.replace(/^Менеджер\s*:\s*/i, '');
+                  return (
+                    <div
+                      key={lIdx}
+                      className="rounded-xl border-l-2 border-indigo-500 bg-white/80 px-3 py-2 text-xs font-medium leading-relaxed text-slate-800 dark:bg-white/[0.06] dark:text-slate-100"
+                    >
+                      <span className="mr-1.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                        Менеджер:
+                      </span>
+                      {speech}
+                    </div>
+                  );
+                }
+                if (/^\(Чекаємо|^Заперечення|^Підказка|^Важливо/i.test(line)) {
+                  return (
+                    <p
+                      key={lIdx}
+                      className="rounded-xl bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium italic text-amber-800 dark:text-amber-200"
+                    >
+                      {line}
+                    </p>
+                  );
+                }
+                return (
+                  <p
+                    key={lIdx}
+                    className="text-xs leading-relaxed text-slate-700 dark:text-slate-200"
+                  >
+                    {line}
+                  </p>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const REJECTION_REASONS = [
   'Дорого',
@@ -225,9 +332,13 @@ export default function CommunicationsClient({
   // Modals
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
   const [campName, setCampName] = useState('');
+  const [campCategory, setCampCategory] = useState('');
   const [campScript, setCampScript] = useState('');
   const [campKp, setCampKp] = useState('');
   const [campDeadline, setCampDeadline] = useState('');
+  const [campAssignedUsers, setCampAssignedUsers] = useState<string[]>(() =>
+    teamMembers.filter((m) => m.canCommunications).map((m) => m.userId)
+  );
   const [savingCampaign, setSavingCampaign] = useState(false);
 
   const [placesModalOpen, setPlacesModalOpen] = useState(false);
@@ -236,12 +347,14 @@ export default function CommunicationsClient({
   );
   const [placesQuery, setPlacesQuery] = useState('');
   const [placesCity, setPlacesCity] = useState('');
+  const [placesCategory, setPlacesCategory] = useState('');
   const [searchingPlaces, setSearchingPlaces] = useState(false);
 
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importCampaignId, setImportCampaignId] = useState(
     initialCampaigns[0]?.id || ''
   );
+  const [importCategory, setImportCategory] = useState('');
   const [importText, setImportText] = useState('');
   const [importing, setImporting] = useState(false);
 
@@ -252,6 +365,7 @@ export default function CommunicationsClient({
   const [distSelectedUsers, setDistSelectedUsers] = useState<string[]>(() =>
     teamMembers.filter((m) => m.canCommunications).map((m) => m.userId)
   );
+  const [distLimitPerManager, setDistLimitPerManager] = useState('100');
   const [distributing, setDistributing] = useState(false);
 
   const [deletingCampaign, setDeletingCampaign] =
@@ -366,9 +480,11 @@ export default function CommunicationsClient({
       .insert({
         org_id: org.id,
         name: campName.trim(),
+        category: campCategory.trim() || null,
         script: campScript.trim() || null,
         kp_template: campKp.trim() || null,
         deadline: campDeadline.trim() || null,
+        assigned_user_ids: campAssignedUsers,
         source_type: 'manual',
         created_by: currentUserId,
       })
@@ -391,6 +507,7 @@ export default function CommunicationsClient({
     setImportCampaignId(created.id);
     setDistCampaignId(created.id);
     setCampName('');
+    setCampCategory('');
     setCampScript('');
     setCampKp('');
     setCampDeadline('');
@@ -415,6 +532,7 @@ export default function CommunicationsClient({
         campaignId: placesCampaignId,
         query: placesQuery.trim(),
         city: placesCity.trim() || undefined,
+        category: placesCategory.trim() || placesQuery.trim(),
       }),
     });
     const data = await res.json();
@@ -434,6 +552,7 @@ export default function CommunicationsClient({
     }
     setPlacesModalOpen(false);
     setPlacesQuery('');
+    setPlacesCategory('');
     setFeedbackMsg({
       type: 'ok',
       text: `Знайдено ${data.foundCount}: додано ${data.insertedCount} нових контактів, пропущено дублів: ${data.skippedDuplicates}.`,
@@ -460,6 +579,7 @@ export default function CommunicationsClient({
         action: 'import',
         orgId: org.id,
         campaignId: importCampaignId,
+        category: importCategory.trim() || undefined,
         rows,
       }),
     });
@@ -477,6 +597,7 @@ export default function CommunicationsClient({
     }
     setImportModalOpen(false);
     setImportText('');
+    setImportCategory('');
     setFeedbackMsg({
       type: 'ok',
       text: `Імпортовано ${data.insertedCount} контактів (пропущено дублів: ${data.skippedDuplicates}).`,
@@ -489,6 +610,10 @@ export default function CommunicationsClient({
     setDistributing(true);
     setFeedbackMsg(null);
 
+    const parsedLimit = Number(distLimitPerManager);
+    const limitPerManager =
+      Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : null;
+
     const res = await fetch('/api/communications/leads', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -497,6 +622,7 @@ export default function CommunicationsClient({
         orgId: org.id,
         campaignId: distCampaignId,
         memberUserIds: distSelectedUsers,
+        limitPerManager,
       }),
     });
     const data = await res.json();
@@ -507,11 +633,26 @@ export default function CommunicationsClient({
       return;
     }
 
-    // Optimistically reflect round-robin assignment locally
+    if (Array.isArray(data.assignedUserIds)) {
+      setCampaigns((prev) =>
+        prev.map((c) =>
+          c.id === distCampaignId
+            ? { ...c, assigned_user_ids: data.assignedUserIds }
+            : c
+        )
+      );
+    }
+
+    // Optimistically reflect round-robin assignment locally up to maxTotal
+    const maxTotal =
+      limitPerManager !== null
+        ? limitPerManager * distSelectedUsers.length
+        : Infinity;
     let idx = 0;
     setLeads((prev) =>
       prev.map((l) => {
         if (
+          idx < maxTotal &&
           l.campaign_id === distCampaignId &&
           !l.assigned_to &&
           (l.status === 'new' || l.status === 'no_answer' || l.status === 'callback')
@@ -653,41 +794,41 @@ export default function CommunicationsClient({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setCampaignModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:-translate-y-0.5"
-            style={{
-              backgroundColor: org.primary_color,
-              boxShadow: `0 8px 20px -6px ${org.primary_color}88`,
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            Нова кампанія
-          </button>
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCampaignModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:-translate-y-0.5"
+              style={{
+                backgroundColor: org.primary_color,
+                boxShadow: `0 8px 20px -6px ${org.primary_color}88`,
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Нова кампанія
+            </button>
 
-          <button
-            type="button"
-            disabled={campaigns.length === 0}
-            onClick={() => setPlacesModalOpen(true)}
-            className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:-translate-y-0.5 disabled:opacity-45 dark:text-slate-100"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
-            Google Maps
-          </button>
+            <button
+              type="button"
+              disabled={campaigns.length === 0}
+              onClick={() => setPlacesModalOpen(true)}
+              className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:-translate-y-0.5 disabled:opacity-45 dark:text-slate-100"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
+              Google Maps
+            </button>
 
-          <button
-            type="button"
-            disabled={campaigns.length === 0}
-            onClick={() => setImportModalOpen(true)}
-            className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:-translate-y-0.5 disabled:opacity-45 dark:text-slate-100"
-          >
-            <Upload className="h-3.5 w-3.5 text-teal-500" />
-            Імпорт CSV/Excel
-          </button>
+            <button
+              type="button"
+              disabled={campaigns.length === 0}
+              onClick={() => setImportModalOpen(true)}
+              className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:-translate-y-0.5 disabled:opacity-45 dark:text-slate-100"
+            >
+              <Upload className="h-3.5 w-3.5 text-teal-500" />
+              Імпорт CSV/Excel
+            </button>
 
-          {isAdmin && (
             <button
               type="button"
               disabled={campaigns.length === 0}
@@ -697,8 +838,8 @@ export default function CommunicationsClient({
               <Users className="h-3.5 w-3.5 text-amber-500" />
               Розподілити
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {migrationMissing && (
@@ -939,9 +1080,16 @@ export default function CommunicationsClient({
                     <div>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h3 className="truncate text-base font-extrabold text-slate-900 dark:text-white">
-                            {c.name}
-                          </h3>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="truncate text-base font-extrabold text-slate-900 dark:text-white">
+                              {c.name}
+                            </h3>
+                            {c.category && (
+                              <span className="rounded-full bg-teal-500/15 px-2.5 py-0.5 text-[10px] font-bold text-teal-700 dark:text-teal-300">
+                                {c.category}
+                              </span>
+                            )}
+                          </div>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-medium">
                             <span className="text-slate-500 dark:text-slate-400">
                               Створено{' '}
@@ -1042,26 +1190,30 @@ export default function CommunicationsClient({
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPlacesCampaignId(c.id);
-                            setPlacesModalOpen(true);
-                          }}
-                          className="rounded-xl border border-slate-900/10 bg-white/75 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200"
-                        >
-                          + Google Maps
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setImportCampaignId(c.id);
-                            setImportModalOpen(true);
-                          }}
-                          className="rounded-xl border border-slate-900/10 bg-white/75 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200"
-                        >
-                          + Імпорт CSV
-                        </button>
+                        {isAdmin && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPlacesCampaignId(c.id);
+                                setPlacesModalOpen(true);
+                              }}
+                              className="rounded-xl border border-slate-900/10 bg-white/75 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200"
+                            >
+                              + Google Maps
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setImportCampaignId(c.id);
+                                setImportModalOpen(true);
+                              }}
+                              className="rounded-xl border border-slate-900/10 bg-white/75 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200"
+                            >
+                              + Імпорт CSV
+                            </button>
+                          </>
+                        )}
                       </div>
 
                       <button
@@ -1396,10 +1548,7 @@ export default function CommunicationsClient({
                     )}
                   </div>
 
-                  <div className="whitespace-pre-wrap rounded-2xl border border-white/75 bg-white/55 p-3.5 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
-                    {currentCampaign?.script ||
-                      'Скрипт для цієї кампанії ще не задано. Приклад: «Добрий день! Мене звати [Ім’я], компанія REBRAND. Робимо брендований мерч та форму для команд...»'}
-                  </div>
+                  <ScriptRenderer script={currentCampaign?.script} />
                 </div>
 
                 {/* Next in queue */}
@@ -1484,10 +1633,7 @@ export default function CommunicationsClient({
                     </button>
                   </div>
                 </div>
-                <div className="whitespace-pre-wrap rounded-2xl border border-white/75 bg-white/55 p-3.5 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
-                  {activeCamp.script ||
-                    'Скрипт розмови для цієї кампанії ще не заповнений.'}
-                </div>
+                <ScriptRenderer script={activeCamp.script} />
               </div>
             );
           })()}
@@ -1617,7 +1763,8 @@ export default function CommunicationsClient({
 
       {/* TAB 3: TEAM ANALYTICS */}
       {activeTab === 'analytics' && (
-        <div className="ios-glass overflow-hidden rounded-[26px]">
+        <div className="space-y-5">
+          <div className="ios-glass overflow-hidden rounded-[26px]">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-900/[0.06] bg-white/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
@@ -1676,6 +1823,65 @@ export default function CommunicationsClient({
               </tbody>
             </table>
           </div>
+          </div>
+
+          <div className="mt-5 overflow-hidden rounded-3xl border border-white/60 bg-white/75 p-5 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/65">
+            <h3 className="mb-4 text-sm font-black text-slate-900 dark:text-white">
+              Аналітика по категоріях / нішах
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200/70 text-[10px] font-black tracking-wider text-slate-400 uppercase dark:border-white/10">
+                    <th className="py-2 pr-3">Категорія / Ніша</th>
+                    <th className="py-2 px-3">Усього</th>
+                    <th className="py-2 px-3">Опрацьовано</th>
+                    <th className="py-2 px-3">Цікавить / КП</th>
+                    <th className="py-2 px-3">Конвертовано</th>
+                    <th className="py-2 pl-3">Конверсія %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
+                  {Array.from(
+                    scopedLeads.reduce((acc, l) => {
+                      const cat =
+                        l.category?.trim() ||
+                        campaignMap.get(l.campaign_id)?.category?.trim() ||
+                        'Без категорії';
+                      const cur = acc.get(cat) ?? { total: 0, processed: 0, interested: 0, converted: 0 };
+                      cur.total += 1;
+                      if (l.status !== 'new') cur.processed += 1;
+                      if (l.status === 'interested') cur.interested += 1;
+                      if (l.status === 'converted') cur.converted += 1;
+                      acc.set(cat, cur);
+                      return acc;
+                    }, new Map<string, { total: number; processed: number; interested: number; converted: number }>()),
+                  )
+                    .sort((a, b) => b[1].total - a[1].total)
+                    .map(([cat, s]) => {
+                      const conv =
+                        s.processed > 0
+                          ? Math.round(((s.interested + s.converted) / s.processed) * 100)
+                          : 0;
+                      return (
+                        <tr key={cat}>
+                          <td className="py-3 pr-3 font-bold text-slate-900 dark:text-white">{cat}</td>
+                          <td className="py-3 px-3 text-slate-600 dark:text-slate-300">{s.total}</td>
+                          <td className="py-3 px-3 text-slate-600 dark:text-slate-300">{s.processed}</td>
+                          <td className="py-3 px-3 font-bold text-emerald-600 dark:text-emerald-400">
+                            {s.interested}
+                          </td>
+                          <td className="py-3 px-3 font-bold text-emerald-700 dark:text-emerald-300">
+                            {s.converted}
+                          </td>
+                          <td className="py-3 pl-3 font-black text-slate-900 dark:text-white">{conv}%</td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1731,6 +1937,18 @@ export default function CommunicationsClient({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Категорія / Ніша (для аналітики)
+              </label>
+              <input
+                value={campCategory}
+                onChange={(e) => setCampCategory(e.target.value)}
+                placeholder="Напр. Стоматології, Готелі, HoReCa, ІТ-компанії"
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
                 Скрипт розмови для менеджерів
               </label>
               <textarea
@@ -1754,6 +1972,42 @@ export default function CommunicationsClient({
                 className={inputCls}
               />
             </div>
+
+            {teamMembers.length > 0 && (
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                  Хто має доступ (менеджери)
+                </label>
+                <div className="grid max-h-36 gap-1.5 overflow-y-auto rounded-2xl border border-slate-200/70 bg-white/50 p-2.5 dark:border-white/10 dark:bg-slate-900/40 sm:grid-cols-2">
+                  {teamMembers.map((m) => {
+                    const checked = campAssignedUsers.includes(m.userId);
+                    return (
+                      <label
+                        key={m.userId}
+                        className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-900/5 dark:text-slate-200 dark:hover:bg-white/5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setCampAssignedUsers((prev) =>
+                              checked
+                                ? prev.filter((id) => id !== m.userId)
+                                : [...prev, m.userId],
+                            )
+                          }
+                          className="h-3.5 w-3.5 rounded accent-indigo-600"
+                        />
+                        <span className="truncate">{m.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  Менеджери бачать лише кампанії, до яких їх додано (адмін бачить усі).
+                </p>
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 pt-2">
               <button
@@ -1845,6 +2099,18 @@ export default function CommunicationsClient({
               </div>
             </div>
 
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Категорія для аналітики
+              </label>
+              <input
+                value={placesCategory}
+                onChange={(e) => setPlacesCategory(e.target.value)}
+                placeholder="Автоматично з запиту, напр. Стоматології"
+                className={inputCls}
+              />
+            </div>
+
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Система автоматично витягне назву, телефон, адресу, сайт, рейтинг і відфільтрує дублікати за номером.
             </p>
@@ -1910,6 +2176,18 @@ export default function CommunicationsClient({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Категорія для аналітики
+              </label>
+              <input
+                value={importCategory}
+                onChange={(e) => setImportCategory(e.target.value)}
+                placeholder="Напр. Стоматології (порожньо = з кампанії)"
+                className={inputCls}
+              />
             </div>
 
             <div>
@@ -1997,6 +2275,20 @@ export default function CommunicationsClient({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Ліміт контактів на 1 менеджера
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={distLimitPerManager}
+                onChange={(e) => setDistLimitPerManager(e.target.value)}
+                placeholder="Напр. 100 (порожньо = усі)"
+                className={inputCls}
+              />
             </div>
 
             <div className="space-y-2">

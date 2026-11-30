@@ -26,15 +26,25 @@ export default async function CommunicationsPage({
   const [campaignsRes, leadsRes, membersRes] = await Promise.all([
     supabase
       .from('call_campaigns')
-      .select('id, org_id, name, script, kp_template, source_type, deadline, created_at')
+      .select(
+        'id, org_id, name, category, script, kp_template, source_type, deadline, assigned_user_ids, created_at'
+      )
       .eq('org_id', org.id)
       .order('created_at', { ascending: false }),
-    supabase
-      .from('call_leads')
-      .select('*')
-      .eq('org_id', org.id)
-      .order('created_at', { ascending: false })
-      .limit(500),
+    isAdmin
+      ? supabase
+          .from('call_leads')
+          .select('*')
+          .eq('org_id', org.id)
+          .order('created_at', { ascending: false })
+          .limit(500)
+      : supabase
+          .from('call_leads')
+          .select('*')
+          .eq('org_id', org.id)
+          .eq('assigned_to', user.id)
+          .order('created_at', { ascending: false })
+          .limit(500),
     supabase
       .from('organization_members')
       .select('user_id, role, permissions, profile:profiles(id, full_name, email)')
@@ -65,13 +75,30 @@ export default async function CommunicationsPage({
     };
   });
 
+  const allCampaigns = (campaignsRes.data || []) as CallCampaignRow[];
+  const allLeads = (leadsRes.data || []) as CallLeadRow[];
+
+  const visibleCampaigns = isAdmin
+    ? allCampaigns
+    : allCampaigns.filter(
+        (c) =>
+          (Array.isArray(c.assigned_user_ids) &&
+            c.assigned_user_ids.includes(user.id)) ||
+          allLeads.some((l) => l.campaign_id === c.id)
+      );
+
+  const visibleCampaignIds = new Set(visibleCampaigns.map((c) => c.id));
+  const visibleLeads = isAdmin
+    ? allLeads
+    : allLeads.filter((l) => visibleCampaignIds.has(l.campaign_id));
+
   return (
     <CommunicationsClient
       org={org}
       currentUserId={user.id}
       isAdmin={isAdmin}
-      initialCampaigns={(campaignsRes.data || []) as CallCampaignRow[]}
-      initialLeads={(leadsRes.data || []) as CallLeadRow[]}
+      initialCampaigns={visibleCampaigns}
+      initialLeads={visibleLeads}
       teamMembers={teamMembers}
       migrationMissing={migrationMissing}
     />

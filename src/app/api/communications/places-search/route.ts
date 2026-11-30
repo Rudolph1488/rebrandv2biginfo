@@ -21,11 +21,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { orgId, campaignId, query, city } = (await request.json()) as {
+    const { orgId, campaignId, query, city, category } = (await request.json()) as {
       orgId: string;
       campaignId: string;
       query: string;
       city?: string;
+      category?: string;
     };
 
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
@@ -105,10 +106,29 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
-    const { data: existing } = await admin
-      .from('call_leads')
-      .select('google_place_id, phone_normalized')
-      .eq('org_id', orgId);
+    const [{ data: existing }, { data: campaignRow }] = await Promise.all([
+      admin
+        .from('call_leads')
+        .select('google_place_id, phone_normalized')
+        .eq('org_id', orgId),
+      admin
+        .from('call_campaigns')
+        .select('id, category')
+        .eq('id', campaignId)
+        .eq('org_id', orgId)
+        .maybeSingle(),
+    ]);
+
+    const effectiveCategory =
+      category?.trim() || campaignRow?.category || query.trim();
+
+    if (campaignRow && !campaignRow.category && effectiveCategory) {
+      await admin
+        .from('call_campaigns')
+        .update({ category: effectiveCategory })
+        .eq('id', campaignId)
+        .eq('org_id', orgId);
+    }
 
     const seenPlaceIds = new Set(
       (existing || [])
@@ -144,6 +164,7 @@ export async function POST(request: Request) {
       toInsert.push({
         org_id: orgId,
         campaign_id: campaignId,
+        category: effectiveCategory || null,
         company_name: p.displayName?.text || 'Без назви',
         phone,
         phone_normalized: phoneNorm,

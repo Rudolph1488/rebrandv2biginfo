@@ -25,6 +25,7 @@ export async function POST(request: Request) {
           action: 'import';
           orgId: string;
           campaignId: string;
+          category?: string;
           rows: ImportLeadInput[];
         }
       | {
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
           orgId: string;
           campaignId: string;
           memberUserIds: string[];
+          limitPerManager?: number | null;
         }
       | {
           action: 'update_outcome';
@@ -67,7 +69,7 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
 
     if (body.action === 'import') {
-      const { campaignId, rows } = body;
+      const { campaignId, rows, category } = body;
       if (!campaignId || !Array.isArray(rows) || rows.length === 0) {
         return NextResponse.json(
           { error: 'Немає рядків для імпорту' },
@@ -75,10 +77,27 @@ export async function POST(request: Request) {
         );
       }
 
-      const { data: existing } = await admin
-        .from('call_leads')
-        .select('phone_normalized')
-        .eq('org_id', orgId);
+      const [{ data: existing }, { data: campRow }] = await Promise.all([
+        admin
+          .from('call_leads')
+          .select('phone_normalized')
+          .eq('org_id', orgId),
+        admin
+          .from('call_campaigns')
+          .select('id, category')
+          .eq('id', campaignId)
+          .eq('org_id', orgId)
+          .maybeSingle(),
+      ]);
+
+      const effectiveCategory = category?.trim() || campRow?.category || null;
+      if (campRow && !campRow.category && effectiveCategory) {
+        await admin
+          .from('call_campaigns')
+          .update({ category: effectiveCategory })
+          .eq('id', campaignId)
+          .eq('org_id', orgId);
+      }
 
       const seenPhones = new Set(
         (existing || [])
@@ -105,6 +124,7 @@ export async function POST(request: Request) {
         toInsert.push({
           org_id: orgId,
           campaign_id: campaignId,
+          category: effectiveCategory,
           company_name: companyName,
           contact_person: r.contact_person?.trim() || null,
           phone,
@@ -141,13 +161,31 @@ export async function POST(request: Request) {
       if (!isAdmin) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-      const { campaignId, memberUserIds } = body;
+      const { campaignId, memberUserIds, limitPerManager } = body;
       if (!campaignId || !memberUserIds?.length) {
         return NextResponse.json(
           { error: 'Оберіть хоча б одного менеджера' },
           { status: 400 }
         );
       }
+
+      // Grant selected managers access to this campaign
+      const { data: campRow } = await admin
+        .from('call_campaigns')
+        .select('assigned_user_ids')
+        .eq('id', campaignId)
+        .eq('org_id', orgId)
+        .maybeSingle();
+
+      const existingIds = Array.isArray(campRow?.assigned_user_ids)
+        ? (campRow.assigned_user_ids as string[])
+        : [];
+      const mergedIds = Array.from(new Set([...existingIds, ...memberUserIds]));
+      await admin
+        .from('call_campaigns')
+        .update({ assigned_user_ids: mergedIds })
+        .eq('id', campaignId)
+        .eq('org_id', orgId);
 
       const { data: unassigned } = await admin
         .from('call_leads')
@@ -157,9 +195,17 @@ export async function POST(request: Request) {
         .is('assigned_to', null)
         .in('status', ['new', 'no_answer', 'callback']);
 
-      const list = unassigned || [];
+      const maxTotal =
+        limitPerManager && limitPerManager > 0
+          ? limitPerManager * memberUserIds.length
+          : (unassigned || []).length;
+      const list = (unassigned || []).slice(0, maxTotal);
       if (list.length === 0) {
-        return NextResponse.json({ ok: true, assignedCount: 0 });
+        return NextResponse.json({
+          ok: true,
+          assignedCount: 0,
+          assignedUserIds: mergedIds,
+        });
       }
 
       await Promise.all(
@@ -175,7 +221,11 @@ export async function POST(request: Request) {
         )
       );
 
-      return NextResponse.json({ ok: true, assignedCount: list.length });
+      return NextResponse.json({
+        ok: true,
+        assignedCount: list.length,
+        assignedUserIds: mergedIds,
+      });
     }
 
     if (body.action === 'update_outcome') {
