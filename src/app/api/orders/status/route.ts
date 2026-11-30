@@ -31,20 +31,25 @@ export async function POST(request: Request) {
 
     const admin = createAdminClient();
 
-    // Foolproof guard: require shipping deadline before moving past initial "Нове" stage (except "Скасовано")
-    const [{ data: stagesCheck }, { data: orderMeta }] = await Promise.all([
-      admin
-        .from('order_statuses')
-        .select('id, name, position')
-        .eq('org_id', orgId)
-        .order('position', { ascending: true }),
-      admin
-        .from('orders')
-        .select('id, deadline')
-        .eq('id', orderId)
-        .eq('org_id', orgId)
-        .maybeSingle(),
-    ]);
+    // Foolproof guard: require mockup & shipping deadline before moving past initial "Нове" stage (except "Скасовано")
+    const [{ data: stagesCheck }, { data: orderMeta }, { data: orderItemsMeta }] =
+      await Promise.all([
+        admin
+          .from('order_statuses')
+          .select('id, name, position')
+          .eq('org_id', orgId)
+          .order('position', { ascending: true }),
+        admin
+          .from('orders')
+          .select('id, deadline')
+          .eq('id', orderId)
+          .eq('org_id', orgId)
+          .maybeSingle(),
+        admin
+          .from('order_items')
+          .select('id, attributes')
+          .eq('order_id', orderId),
+      ]);
 
     if (!orderMeta) {
       return NextResponse.json(
@@ -65,20 +70,39 @@ export async function POST(request: Request) {
     const targetStageCheck = (stagesCheck || []).find(
       (s) => s.id === newStatusId
     );
+    const hasMockup = Boolean(
+      (orderItemsMeta || []).some((it) => {
+        if (!it.attributes || typeof it.attributes !== 'object') return false;
+        const val = (it.attributes as Record<string, unknown>)['Макет'];
+        return typeof val === 'string' && val.trim() !== '';
+      })
+    );
     const effectiveDeadline = cleanDeadline || orderMeta.deadline;
+
     if (
       targetStageCheck &&
       targetStageCheck.position > 0 &&
-      !/скасов/i.test(targetStageCheck.name) &&
-      !effectiveDeadline
+      !/скасов/i.test(targetStageCheck.name)
     ) {
-      return NextResponse.json(
-        {
-          error: `Вкажіть дедлайн відвантаження перед переведенням у «${targetStageCheck.name}»`,
-          code: 'DEADLINE_REQUIRED',
-        },
-        { status: 400 }
-      );
+      if (!hasMockup) {
+        return NextResponse.json(
+          {
+            error: `Прикріпіть хоча б один макет перед переведенням у «${targetStageCheck.name}»`,
+            code: 'MOCKUP_REQUIRED',
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!effectiveDeadline) {
+        return NextResponse.json(
+          {
+            error: `Вкажіть дедлайн відвантаження перед переведенням у «${targetStageCheck.name}»`,
+            code: 'DEADLINE_REQUIRED',
+          },
+          { status: 400 }
+        );
+      }
     }
 
     let orderNumber: number | null = null;

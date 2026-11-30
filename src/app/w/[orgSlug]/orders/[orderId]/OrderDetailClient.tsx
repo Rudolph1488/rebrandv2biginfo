@@ -41,6 +41,7 @@ import {
   History,
   PackageCheck,
   Check,
+  FileImage,
 } from 'lucide-react';
 
 interface DtfZoneDraft {
@@ -153,6 +154,12 @@ export default function OrderDetailClient({
   const [uploadingMockupIdx, setUploadingMockupIdx] = useState<number | null>(
     null
   );
+  const [mockupUrlDrafts, setMockupUrlDrafts] = useState<Record<number, string>>(
+    {}
+  );
+  const [failedMockupPreviews, setFailedMockupPreviews] = useState<
+    Record<string, boolean>
+  >({});
 
   const [items, setItems] = useState<ItemDraft[]>(() => {
     if (initialItems.length === 0) return [emptyDetailItem(printZones[0])];
@@ -341,8 +348,36 @@ export default function OrderDetailClient({
     setItems(next);
   }
 
+  async function saveItemMockup(idx: number, url: string) {
+    const cleanUrl = url.trim();
+    const target = items[idx];
+    if (!target) return;
+
+    const nextAttrs = { ...(target.attributes || {}) };
+    if (cleanUrl) nextAttrs['Макет'] = cleanUrl;
+    else delete nextAttrs['Макет'];
+
+    const next = [...items];
+    next[idx] = { ...target, mockupUrl: cleanUrl, attributes: nextAttrs };
+    setItems(next);
+
+    if (target.id && !target.id.startsWith('new-')) {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('order_items')
+        .update({ attributes: nextAttrs })
+        .eq('id', target.id);
+      if (error) {
+        setErrorMsg(`Не вдалося зберегти макет: ${error.message}`);
+        return;
+      }
+      router.refresh();
+    }
+  }
+
   async function handleDetailMockupUpload(idx: number, file: File) {
     setUploadingMockupIdx(idx);
+    setErrorMsg(null);
     try {
       const compressed = await compressMockupToWebp(file);
       const fd = new FormData();
@@ -354,9 +389,9 @@ export default function OrderDetailClient({
       });
       const data = await res.json();
       if (res.ok && data.url) {
-        const next = [...items];
-        next[idx] = { ...next[idx], mockupUrl: data.url };
-        setItems(next);
+        await saveItemMockup(idx, data.url);
+      } else {
+        setErrorMsg(data.error || 'Не вдалося завантажити макет');
       }
     } finally {
       setUploadingMockupIdx(null);
@@ -1376,6 +1411,157 @@ export default function OrderDetailClient({
             </div>
           </div>
 
+          {/* Mockups Block */}
+          {(() => {
+            const attachedCount = items.filter((i) =>
+              Boolean(i.mockupUrl.trim())
+            ).length;
+            return (
+              <div className="ios-glass space-y-4 rounded-[26px] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                    <FileImage className="h-4 w-4 text-indigo-500" />
+                    Макети до замовлення ({attachedCount}/{items.length})
+                  </h2>
+                  {attachedCount > 0 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <Check className="h-3 w-3" /> Готово до підтвердження
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                      Потрібен макет для підтвердження
+                    </span>
+                  )}
+                </div>
+
+                {items.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    Додайте позицію замовлення, щоб прикріпити макет.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {items.map((item, idx) => {
+                      const url = item.mockupUrl.trim();
+                      const draftUrl = mockupUrlDrafts[idx] ?? '';
+                      return (
+                        <div
+                          key={item.id || idx}
+                          className="rounded-2xl border border-white/75 bg-white/55 p-3.5 dark:border-white/10 dark:bg-white/[0.04]"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                                {item.name}
+                              </p>
+                              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                Кількість: {item.qty} шт
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {url && (
+                                <>
+                                  <a
+                                    href={url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700"
+                                  >
+                                    Відкрити <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => saveItemMockup(idx, '')}
+                                    title="Видалити макет"
+                                    className="rounded-xl p-1.5 text-slate-400 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </>
+                              )}
+                              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white/80 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20">
+                                {uploadingMockupIdx === idx ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <ImagePlus className="h-3.5 w-3.5 text-indigo-500" />
+                                )}
+                                <span>{url ? 'Замінити' : 'Завантажити макет'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  disabled={uploadingMockupIdx === idx}
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    if (f) handleDetailMockupUpload(idx, f);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          </div>
+
+                          {url ? (
+                            !failedMockupPreviews[url] && (
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-3 block overflow-hidden rounded-xl border border-white/80 bg-white/70 dark:border-white/10 dark:bg-black/30"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={url}
+                                  alt={`Макет ${item.name}`}
+                                  onError={() =>
+                                    setFailedMockupPreviews((prev) => ({
+                                      ...prev,
+                                      [url]: true,
+                                    }))
+                                  }
+                                  className="max-h-48 w-full object-contain"
+                                />
+                              </a>
+                            )
+                          ) : (
+                            <div className="mt-2.5 flex items-center gap-2">
+                              <input
+                                type="url"
+                                value={draftUrl}
+                                onChange={(e) =>
+                                  setMockupUrlDrafts((prev) => ({
+                                    ...prev,
+                                    [idx]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Або вставте посилання на макет (Drive, Figma, Telegram)..."
+                                className="w-full rounded-xl border border-white/80 bg-white/75 px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
+                              />
+                              <button
+                                type="button"
+                                disabled={!draftUrl.trim()}
+                                onClick={async () => {
+                                  await saveItemMockup(idx, draftUrl);
+                                  setMockupUrlDrafts((prev) => ({
+                                    ...prev,
+                                    [idx]: '',
+                                  }));
+                                }}
+                                className="shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-white/15"
+                              >
+                                Зберегти
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Delivery & Warehouse */}
           <div className="ios-glass space-y-4 rounded-[26px] p-5">
             <div className="flex items-center justify-between">
@@ -1941,9 +2127,13 @@ export default function OrderDetailClient({
       {pendingStage && (() => {
         const currentStage = statuses.find((s) => s.id === statusId);
         const isCancelTarget = /скасов/i.test(pendingStage.name);
+        const hasAnyMockup = items.some((i) => Boolean(i.mockupUrl.trim()));
+        const needsMockup =
+          pendingStage.position > 0 && !isCancelTarget && !hasAnyMockup;
         const needsDeadline =
           pendingStage.position > 0 && !isCancelTarget && !deadline;
-        const canConfirm = !needsDeadline || Boolean(modalDeadline.trim());
+        const canConfirm =
+          !needsMockup && (!needsDeadline || Boolean(modalDeadline.trim()));
 
         const addDaysStr = (days: number) => {
           const d = new Date();
@@ -2009,6 +2199,13 @@ export default function OrderDetailClient({
                   {pendingStage.name}
                 </span>
               </div>
+
+              {needsMockup && (
+                <div className="mt-3 rounded-xl border border-red-200 bg-red-50/90 p-3 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+                  Для переходу в «{pendingStage.name}» спочатку прикріпіть хоча б
+                  один макет у блоці «Макети до замовлення».
+                </div>
+              )}
 
               {needsDeadline && (
                 <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
