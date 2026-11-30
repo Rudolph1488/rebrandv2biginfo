@@ -199,9 +199,9 @@ export default function CommunicationsClient({
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(
     initialCampaigns[0]?.id || 'all'
   );
-  const [activeTab, setActiveTab] = useState<'dialer' | 'list' | 'analytics'>(
-    'dialer'
-  );
+  const [activeTab, setActiveTab] = useState<
+    'campaigns' | 'dialer' | 'list' | 'analytics'
+  >(initialCampaigns.length > 0 && initialLeads.length === 0 ? 'campaigns' : 'dialer');
   const [queueScope, setQueueScope] = useState<'mine' | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | LeadStatus>('all');
   const [search, setSearch] = useState('');
@@ -683,6 +683,7 @@ export default function CommunicationsClient({
             onClick={() => {
               setSelectedCampaignId('all');
               setActiveLeadId(null);
+              setActiveTab('campaigns');
             }}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               selectedCampaignId === 'all'
@@ -690,7 +691,7 @@ export default function CommunicationsClient({
                 : 'ios-glass text-slate-700 dark:text-slate-200'
             }`}
           >
-            Усі кампанії ({leads.length})
+            Усі кампанії ({campaigns.length})
           </button>
           {campaigns.map((c) => {
             const count = leads.filter((l) => l.campaign_id === c.id).length;
@@ -757,6 +758,17 @@ export default function CommunicationsClient({
         <div className="ios-glass no-scrollbar flex gap-1 overflow-x-auto rounded-2xl p-1">
           <button
             type="button"
+            onClick={() => setActiveTab('campaigns')}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+              activeTab === 'campaigns'
+                ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" /> Кампанії ({campaigns.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('dialer')}
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
               activeTab === 'dialer'
@@ -821,6 +833,164 @@ export default function CommunicationsClient({
           </button>
         </div>
       </div>
+
+      {/* TAB 0: CAMPAIGNS OVERVIEW */}
+      {activeTab === 'campaigns' && (
+        <>
+          {campaigns.length === 0 ? (
+            <div className="ios-glass rounded-[28px] p-12 text-center">
+              <PhoneCall className="mx-auto h-10 w-10 text-indigo-400/60" />
+              <p className="mt-3 text-base font-bold text-slate-900 dark:text-white">
+                Ще немає жодної кампанії обдзвону
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Натисніть «Нова кампанія», щоб створити базу під конкретну нішу та скрипт.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {campaigns.map((c) => {
+                const cLeads = leads.filter((l) => l.campaign_id === c.id);
+                const total = cLeads.length;
+                const processed = cLeads.filter(
+                  (l) => l.attempts_count > 0 || l.status !== 'new'
+                ).length;
+                const queueCount = cLeads.filter(
+                  (l) =>
+                    l.status === 'new' ||
+                    l.status === 'no_answer' ||
+                    l.status === 'callback'
+                ).length;
+                const warmCount = cLeads.filter(
+                  (l) => l.status === 'interested' || l.status === 'converted'
+                ).length;
+                const progressPct =
+                  total > 0 ? Math.round((processed / total) * 100) : 0;
+
+                return (
+                  <div
+                    key={c.id}
+                    className="ios-glass flex flex-col justify-between rounded-[28px] p-5 transition hover:-translate-y-0.5"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-base font-extrabold text-slate-900 dark:text-white">
+                            {c.name}
+                          </h3>
+                          <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            Створено{' '}
+                            {new Date(c.created_at).toLocaleDateString('uk-UA', {
+                              timeZone: 'Europe/Kyiv',
+                            })}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-indigo-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                          {progressPct}%
+                        </span>
+                      </div>
+
+                      {c.script && (
+                        <p className="mt-2.5 line-clamp-2 rounded-xl border border-white/60 bg-white/45 px-3 py-2 text-xs text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
+                          {c.script}
+                        </p>
+                      )}
+
+                      {/* Progress bar */}
+                      <div className="mt-3.5">
+                        <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          <span>Опрацьовано: {processed} з {total}</span>
+                          <span>В черзі: {queueCount}</span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/[0.07] dark:bg-white/10">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-500"
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Mini KPI grid */}
+                      <div className="mt-3.5 grid grid-cols-4 gap-2 text-center">
+                        <div className="rounded-xl bg-white/55 py-2 dark:bg-white/[0.04]">
+                          <p className="font-mono text-sm font-extrabold text-slate-900 dark:text-white">
+                            {total}
+                          </p>
+                          <p className="text-[10px] font-semibold text-slate-500">
+                            Дзвінків
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-white/55 py-2 dark:bg-white/[0.04]">
+                          <p className="font-mono text-sm font-extrabold text-indigo-600 dark:text-indigo-400">
+                            {processed}
+                          </p>
+                          <p className="text-[10px] font-semibold text-slate-500">
+                            Опрацьов.
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-white/55 py-2 dark:bg-white/[0.04]">
+                          <p className="font-mono text-sm font-extrabold text-amber-600 dark:text-amber-400">
+                            {queueCount}
+                          </p>
+                          <p className="text-[10px] font-semibold text-slate-500">
+                            Залиш.
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-white/55 py-2 dark:bg-white/[0.04]">
+                          <p className="font-mono text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
+                            {warmCount}
+                          </p>
+                          <p className="text-[10px] font-semibold text-slate-500">
+                            Теплі
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.06] pt-3 dark:border-white/10">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPlacesCampaignId(c.id);
+                            setPlacesModalOpen(true);
+                          }}
+                          className="rounded-xl border border-slate-900/10 bg-white/75 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200"
+                        >
+                          + Google Maps
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setImportCampaignId(c.id);
+                            setImportModalOpen(true);
+                          }}
+                          className="rounded-xl border border-slate-900/10 bg-white/75 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200"
+                        >
+                          + Імпорт CSV
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedCampaignId(c.id);
+                          setActiveLeadId(null);
+                          setActiveTab(total > 0 ? 'dialer' : 'list');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110"
+                        style={{ backgroundColor: org.primary_color }}
+                      >
+                        Відкрити <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
 
       {/* TAB 1: FOCUS DIALER */}
       {activeTab === 'dialer' && (
