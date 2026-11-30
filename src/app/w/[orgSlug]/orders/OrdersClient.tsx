@@ -1146,11 +1146,22 @@ export default function OrdersClient({
                           borderLeftColor: st.color || org.primary_color,
                         }}
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-mono text-[11px] font-semibold text-slate-400">
-                            #{ord.order_number}
-                          </span>
-                          <span className="truncate rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-400">
+                              #{ord.order_number}
+                            </span>
+                            <span className="truncate text-[10px] font-medium tabular-nums text-slate-400 dark:text-slate-500">
+                              {new Date(ord.created_at).toLocaleString('uk-UA', {
+                                timeZone: 'Europe/Kyiv',
+                                day: '2-digit',
+                                month: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+                          <span className="shrink-0 truncate rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
                             {ord.source_name}
                           </span>
                         </div>
