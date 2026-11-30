@@ -69,6 +69,7 @@ const PERMISSION_LABELS: Array<{ key: keyof OrgPermissions; label: string }> = [
   { key: 'orders', label: 'Замовлення' },
   { key: 'calendar', label: 'Календар' },
   { key: 'production', label: 'Виробництво' },
+  { key: 'communications', label: 'Комунікації / Обдзвони' },
   { key: 'clients', label: 'Клієнти' },
   { key: 'products', label: 'Номенклатура' },
   { key: 'warehouses', label: 'Склади' },

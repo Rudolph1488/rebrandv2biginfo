@@ -63,6 +63,7 @@ export default async function WorkspaceLayout({
               isAdmin={isAdmin}
               canOrders={permissions.orders}
               canProduction={Boolean(permissions.production)}
+              canCommunications={Boolean(permissions.communications)}
               canClients={permissions.clients}
               canProducts={permissions.products}
               canWarehouses={Boolean(permissions.warehouses)}

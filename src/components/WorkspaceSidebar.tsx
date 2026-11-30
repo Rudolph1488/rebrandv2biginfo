@@ -27,6 +27,7 @@ import {
   CalendarDays,
   Factory,
   PackageCheck,
+  PhoneCall,
 } from 'lucide-react';
 
 interface Props {
@@ -104,6 +105,12 @@ export default function WorkspaceSidebar({
             permissions.orders ||
             Boolean(permissions.production) ||
             role === 'producer',
+        },
+        {
+          label: 'Комунікації',
+          href: `${base}/communications`,
+          icon: PhoneCall,
+          visible: isAdmin || Boolean(permissions.communications),
         },
         {
           label: 'Клієнти',

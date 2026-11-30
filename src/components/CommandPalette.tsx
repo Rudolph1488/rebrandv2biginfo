@@ -17,6 +17,7 @@ import {
   Plus,
   X,
   ArrowRight,
+  PhoneCall,
 } from 'lucide-react';
 
 interface CommandItem {
@@ -33,6 +34,7 @@ export function CommandPalette({
   isAdmin,
   canOrders,
   canProduction,
+  canCommunications = false,
   canClients,
   canProducts,
   canWarehouses,
@@ -45,6 +47,7 @@ export function CommandPalette({
   isAdmin: boolean;
   canOrders: boolean;
   canProduction: boolean;
+  canCommunications?: boolean;
   canClients: boolean;
   canProducts: boolean;
   canWarehouses: boolean;
@@ -91,6 +94,13 @@ export function CommandPalette({
       hint: 'Воронка замовлень',
       icon: ShoppingCart,
       visible: isAdmin || canOrders,
+    },
+    {
+      label: 'Комунікації / Обдзвони',
+      href: `${base}/communications`,
+      hint: 'Холодні дзвінки та бази Google Maps',
+      icon: PhoneCall,
+      visible: isAdmin || canCommunications,
     },
     {
       label: 'Виробництво',

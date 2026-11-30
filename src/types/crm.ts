@@ -4,6 +4,7 @@ export interface OrgPermissions {
   orders: boolean;
   calendar?: boolean;
   production?: boolean;
+  communications?: boolean;
   clients: boolean;
   products: boolean;
   warehouses?: boolean;
