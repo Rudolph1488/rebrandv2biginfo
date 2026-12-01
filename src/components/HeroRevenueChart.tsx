@@ -121,7 +121,7 @@ export function HeroRevenueChart({
   };
 
   return (
-    <div className="relative mt-5 rounded-2xl border border-white/60 bg-white/45 p-3.5 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04]">
+    <div className="relative mt-5 rounded-2xl border border-white/60 bg-white/75 p-3.5 lg:bg-white/45 lg:backdrop-blur-md dark:border-white/10 dark:bg-white/[0.06] dark:lg:bg-white/[0.04]">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1 rounded-xl bg-slate-900/[0.04] p-0.5 dark:bg-white/[0.06]">
           <button
@@ -192,7 +192,7 @@ export function HeroRevenueChart({
         </div>
       </div>
 
-      <div className="relative h-28 w-full select-none sm:h-32">
+      <div className="relative h-28 w-full transform-gpu select-none sm:h-32">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           preserveAspectRatio="none"
