@@ -24,7 +24,7 @@ export default async function WorkspaceLayout({
   }
 
   return (
-    <div className="bg-dot-grid flex min-h-screen w-full flex-col overflow-x-clip bg-[#f4f5f8] dark:bg-[#07080d] lg:flex-row">
+    <div className="bg-dot-grid flex min-h-screen w-full flex-col overflow-x-clip lg:flex-row">
       <WorkspaceSidebar
         org={org}
         role={membership.role}

@@ -28,6 +28,20 @@ body {
 
 /* Diia / iOS iridescent aurora gradient canvas */
 .bg-dot-grid {
+  position: relative;
+  isolation: isolate;
+}
+
+.bg-dot-grid::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+  transform: translateZ(0);
   background-color: var(--background);
   background-image:
     radial-gradient(at 6% 8%, rgba(99, 102, 241, 0.34) 0px, transparent 50%),
@@ -35,11 +49,9 @@ body {
     radial-gradient(at 80% 85%, rgba(56, 189, 248, 0.34) 0px, transparent 52%),
     radial-gradient(at 15% 88%, rgba(192, 132, 252, 0.28) 0px, transparent 48%),
     linear-gradient(135deg, #dce9ff 0%, #e6e0ff 48%, #d7f5ee 100%);
-  background-size: 100% 100%;
-  background-attachment: scroll;
 }
 
-.dark .bg-dot-grid {
+.dark .bg-dot-grid::before {
   background-color: var(--background);
   background-image:
     radial-gradient(at 10% 10%, rgba(99, 102, 241, 0.32) 0px, transparent 50%),
@@ -47,15 +59,6 @@ body {
     radial-gradient(at 78% 85%, rgba(56, 189, 248, 0.24) 0px, transparent 50%),
     radial-gradient(at 15% 85%, rgba(168, 85, 247, 0.24) 0px, transparent 46%),
     linear-gradient(135deg, #060813 0%, #0b0f1f 50%, #07121a 100%);
-  background-size: 100% 100%;
-  background-attachment: scroll;
-}
-
-@media (min-width: 1024px) {
-  .bg-dot-grid,
-  .dark .bg-dot-grid {
-    background-attachment: fixed;
-  }
 }
 
 /* True translucent Diia / iOS Liquid Glass surface */
@@ -87,32 +90,12 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-/* Disable heavy backdrop-filter & multi-radial gradients on mobile/tablet
-   so iOS Safari keeps 120fps momentum scrolling without evicting SVG/card tiles */
+/* Lighter GPU blur on mobile/tablet while keeping full Liquid Glass look */
 @media (max-width: 1023px) {
-  .bg-dot-grid {
-    background-image: linear-gradient(155deg, #dce9ff 0%, #e6e0ff 50%, #d7f5ee 100%);
-  }
-  .dark .bg-dot-grid {
-    background-image: linear-gradient(155deg, #060813 0%, #0b0f1f 50%, #07121a 100%);
-  }
-  .ios-glass {
-    background: linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.88) 0%,
-      rgba(255, 255, 255, 0.76) 100%
-    );
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
+  .ios-glass,
   .dark .ios-glass {
-    background: linear-gradient(
-      135deg,
-      rgba(17, 22, 38, 0.9) 0%,
-      rgba(13, 18, 32, 0.84) 100%
-    );
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    backdrop-filter: blur(14px) saturate(165%);
+    -webkit-backdrop-filter: blur(14px) saturate(165%);
   }
 }
 

@@ -148,10 +148,10 @@ export default async function WorkspaceDashboardPage({
         {/* iOS Glass Hero Bento */}
         <div className="ios-glass relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] p-5 sm:p-7 lg:col-span-7">
           <div
-            className="pointer-events-none absolute -right-16 -top-16 hidden h-64 w-64 rounded-full opacity-25 blur-3xl lg:block"
+            className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full opacity-25 blur-3xl"
             style={{ backgroundColor: org.primary_color }}
           />
-          <div className="pointer-events-none absolute -bottom-20 left-10 hidden h-48 w-48 rounded-full bg-sky-400/20 blur-3xl lg:block" />
+          <div className="pointer-events-none absolute -bottom-20 left-10 h-48 w-48 rounded-full bg-sky-400/20 blur-3xl" />
 
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>

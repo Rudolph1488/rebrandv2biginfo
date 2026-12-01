@@ -385,7 +385,7 @@ export default function WorkspaceSidebar({
   return (
     <>
       {/* Mobile Sticky Glass Top Header */}
-      <header className="sticky top-0 z-40 border-b border-white/80 bg-white/85 px-4 pt-[env(safe-area-inset-top)] shadow-xs backdrop-blur-md dark:border-white/10 dark:bg-[#0e121b]/88 lg:hidden">
+      <header className="ios-glass sticky top-0 z-40 border-x-0 border-t-0 px-4 pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="flex h-16 items-center justify-between gap-3">
           <button
             type="button"
