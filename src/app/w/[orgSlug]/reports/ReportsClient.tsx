@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BarChart3,
   Download,
   Factory,
   Layers,
+  Loader2,
   PhoneCall,
   ShoppingBag,
   TrendingUp,
@@ -14,107 +15,6 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { Organization } from '@/types/crm';
-
-interface OrderRow {
-  id: string;
-  order_number: number;
-  status_id: string | null;
-  client_id: string | null;
-  source_name: string;
-  total_amount: number;
-  total_cost: number | null;
-  production_status: 'pending' | 'in_progress' | 'done' | null;
-  production_started_at: string | null;
-  production_finished_at: string | null;
-  deadline: string | null;
-  created_at: string;
-}
-
-interface StatusRow {
-  id: string;
-  name: string;
-  slug: string;
-  color: string;
-  position: number;
-  is_final: boolean;
-}
-
-interface OrderItemRow {
-  id: string;
-  order_id: string;
-  product_id: string | null;
-  name: string;
-  qty: number;
-  unit_price: number;
-  unit_cost: number | null;
-  branding_method: string | null;
-}
-
-interface CashflowRow {
-  id: string;
-  type: 'income' | 'expense';
-  amount: number;
-  category: string | null;
-  order_id: string | null;
-  comment: string | null;
-  occurred_at: string | null;
-  created_at: string;
-}
-
-interface ClientRow {
-  id: string;
-  contact_person: string;
-  company_name: string | null;
-  segment: string | null;
-  created_at: string;
-}
-
-interface ProductRow {
-  id: string;
-  name: string;
-  category: string | null;
-  sale_price: number;
-  cost_price: number | null;
-}
-
-interface CampaignRow {
-  id: string;
-  name: string;
-  category: string | null;
-  created_at: string;
-}
-
-interface LeadRow {
-  id: string;
-  campaign_id: string;
-  category: string | null;
-  status: string;
-  assigned_to: string | null;
-  last_called_by: string | null;
-  last_called_at: string | null;
-  converted_client_id: string | null;
-  created_at: string;
-}
-
-interface MemberRow {
-  userId: string;
-  name: string;
-  role: string;
-}
-
-interface Props {
-  org: Organization;
-  canViewCost: boolean;
-  orders: OrderRow[];
-  statuses: StatusRow[];
-  orderItems: OrderItemRow[];
-  transactions: CashflowRow[];
-  clients: ClientRow[];
-  products: ProductRow[];
-  campaigns: CampaignRow[];
-  leads: LeadRow[];
-  members: MemberRow[];
-}
 
 type PeriodPreset =
   | '7d'
@@ -129,23 +29,136 @@ type PeriodPreset =
 
 type ReportTab = 'finance' | 'clients' | 'products' | 'pipeline' | 'comms';
 
+interface FinanceReport {
+  tab: 'finance';
+  ordersCount: number;
+  revenue: number;
+  cost: number | null;
+  grossMargin: number | null;
+  marginPct: number | null;
+  avgCheck: number;
+  receivables: number;
+  cashIn: number;
+  cashOut: number;
+  netProfit: number | null;
+  cancelledCount: number;
+  cancelledSum: number;
+  sources: Array<{
+    source: string;
+    count: number;
+    revenue: number;
+    margin: number | null;
+  }>;
+  expenses: Array<{ category: string; amount: number }>;
+  dailySeries: Array<{
+    date: string;
+    label: string;
+    revenue: number;
+    margin: number;
+    count: number;
+  }>;
+}
+
+interface ClientsReport {
+  tab: 'clients';
+  totalClients: number;
+  newClientsCount: number;
+  repeatClientsCount: number;
+  segments: Array<{
+    segment: string;
+    clientsTotal: number;
+    repeatClients: number;
+    ordersCount: number;
+    revenue: number;
+    avgCheck: number;
+    margin: number | null;
+    debt: number;
+  }>;
+  topClients: Array<{
+    id: string;
+    name: string;
+    segment: string | null;
+    ordersCount: number;
+    revenue: number;
+    margin: number | null;
+    debt: number;
+  }>;
+}
+
+interface ProductsReport {
+  tab: 'products';
+  totalItemRev: number;
+  brandings: Array<{
+    method: string;
+    qty: number;
+    revenue: number;
+    margin: number | null;
+  }>;
+  topProducts: Array<{
+    name: string;
+    category: string;
+    qty: number;
+    ordersCount: number;
+    revenue: number;
+    sharePct: number;
+    cost: number | null;
+    margin: number | null;
+  }>;
+}
+
+interface PipelineReport {
+  tab: 'pipeline';
+  byStatus: Array<{
+    id: string;
+    name: string;
+    color: string;
+    count: number;
+    sum: number;
+  }>;
+  prodPending: number;
+  prodInProgress: number;
+  prodDone: number;
+  overdue: number;
+  avgProdHours: number | null;
+}
+
+interface CommsReport {
+  tab: 'comms';
+  totalLeads: number;
+  categories: Array<{
+    category: string;
+    total: number;
+    processed: number;
+    interested: number;
+    converted: number;
+  }>;
+  managers: Array<{
+    userId: string;
+    name: string;
+    assigned: number;
+    called: number;
+    interested: number;
+    converted: number;
+    conv: number;
+  }>;
+}
+
+type AnyReport =
+  | FinanceReport
+  | ClientsReport
+  | ProductsReport
+  | PipelineReport
+  | CommsReport;
+
 function toDateInput(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function isCancelledStatus(s: StatusRow | undefined): boolean {
-  if (!s) return false;
-  const slug = (s.slug || '').toLowerCase();
-  const name = (s.name || '').toLowerCase();
-  return (
-    slug === 'cancelled' ||
-    slug === 'canceled' ||
-    name.includes('скасов') ||
-    name.includes('відмін')
-  );
-}
-
-function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
+function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number>>
+) {
   const escape = (v: string | number) => {
     const s = String(v ?? '');
     if (s.includes(';') || s.includes('"') || s.includes('\n')) {
@@ -169,16 +182,12 @@ function downloadCsv(filename: string, headers: string[], rows: Array<Array<stri
 export default function ReportsClient({
   org,
   canViewCost,
-  orders,
-  statuses,
-  orderItems,
-  transactions,
-  clients,
-  products,
-  campaigns,
-  leads,
-  members,
-}: Props) {
+  availableSegments,
+}: {
+  org: Organization;
+  canViewCost: boolean;
+  availableSegments: string[];
+}) {
   const currency =
     org.currency === 'USD' ? '$' : org.currency === 'EUR' ? '€' : '₴';
 
@@ -187,7 +196,6 @@ export default function ReportsClient({
   const [excludeCancelled, setExcludeCancelled] = useState(true);
   const [segmentFilter, setSegmentFilter] = useState<string>('all');
 
-  const today = useMemo(() => new Date(), []);
   const [customFrom, setCustomFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 29);
@@ -195,54 +203,21 @@ export default function ReportsClient({
   });
   const [customTo, setCustomTo] = useState(() => toDateInput(new Date()));
 
-  const statusMap = useMemo(
-    () => new Map(statuses.map((s) => [s.id, s])),
-    [statuses]
-  );
-  const clientMap = useMemo(
-    () => new Map(clients.map((c) => [c.id, c])),
-    [clients]
-  );
-  const productMap = useMemo(
-    () => new Map(products.map((p) => [p.id, p])),
-    [products]
-  );
-  const campaignMap = useMemo(
-    () => new Map(campaigns.map((c) => [c.id, c])),
-    [campaigns]
-  );
-
-  const availableSegments = useMemo(() => {
-    return Array.from(
-      new Set(
-        clients
-          .map((c) => c.segment?.trim())
-          .filter((s): s is string => Boolean(s))
-      )
-    ).sort((a, b) => a.localeCompare(b, 'uk'));
-  }, [clients]);
-
-  const { rangeStart, rangeEnd } = useMemo(() => {
-    const now = new Date(today);
-    const end = new Date(now);
-    end.setHours(23, 59, 59, 999);
-
-    if (preset === 'all') {
-      return { rangeStart: null as Date | null, rangeEnd: null as Date | null };
-    }
-    if (preset === 'custom') {
-      const s = customFrom ? new Date(`${customFrom}T00:00:00`) : null;
-      const e = customTo ? new Date(`${customTo}T23:59:59.999`) : null;
-      return { rangeStart: s, rangeEnd: e };
-    }
+  const { fromParam, toParam } = useMemo(() => {
+    const now = new Date();
+    if (preset === 'all') return { fromParam: '', toParam: '' };
+    if (preset === 'custom') return { fromParam: customFrom, toParam: customTo };
     if (preset === 'this_month') {
-      const s = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-      return { rangeStart: s, rangeEnd: end };
+      return {
+        fromParam: toDateInput(new Date(now.getFullYear(), now.getMonth(), 1)),
+        toParam: toDateInput(now),
+      };
     }
     if (preset === 'last_month') {
-      const s = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
-      const e = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
-      return { rangeStart: s, rangeEnd: e };
+      return {
+        fromParam: toDateInput(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
+        toParam: toDateInput(new Date(now.getFullYear(), now.getMonth(), 0)),
+      };
     }
     const days =
       preset === '7d'
@@ -256,511 +231,116 @@ export default function ReportsClient({
               : 365;
     const s = new Date(now);
     s.setDate(s.getDate() - (days - 1));
-    s.setHours(0, 0, 0, 0);
-    return { rangeStart: s, rangeEnd: end };
-  }, [preset, customFrom, customTo, today]);
+    return { fromParam: toDateInput(s), toParam: toDateInput(now) };
+  }, [preset, customFrom, customTo]);
 
-  function inPeriod(iso: string | null | undefined): boolean {
-    if (!iso) return false;
-    if (!rangeStart && !rangeEnd) return true;
-    const t = new Date(iso).getTime();
-    if (rangeStart && t < rangeStart.getTime()) return false;
-    if (rangeEnd && t > rangeEnd.getTime()) return false;
-    return true;
-  }
+  const cacheRef = useRef<Map<string, AnyReport>>(new Map());
+  const [report, setReport] = useState<AnyReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Payments per order (all time, so receivables are accurate even if order was created earlier)
-  const paidByOrder = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const tx of transactions) {
-      if (tx.type === 'income' && tx.order_id) {
-        map.set(tx.order_id, (map.get(tx.order_id) || 0) + Number(tx.amount || 0));
-      }
+  useEffect(() => {
+    if (preset === 'custom' && fromParam && toParam && fromParam > toParam) {
+      return;
     }
-    return map;
-  }, [transactions]);
-
-  // Item cost fallback if order.total_cost is 0/null
-  const itemsCostByOrder = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const it of orderItems) {
-      const c = Number(it.unit_cost || 0) * Number(it.qty || 1);
-      map.set(it.order_id, (map.get(it.order_id) || 0) + c);
+    const key = `${tab}:${fromParam}:${toParam}:${excludeCancelled}:${segmentFilter}`;
+    const cached = cacheRef.current.get(key);
+    if (cached) {
+      setReport(cached);
+      setLoading(false);
+      setErrorMsg(null);
+      return;
     }
-    return map;
-  }, [orderItems]);
 
-  function getOrderCost(o: OrderRow): number {
-    const explicit = Number(o.total_cost || 0);
-    if (explicit > 0) return explicit;
-    return itemsCostByOrder.get(o.id) || 0;
-  }
+    const controller = new AbortController();
+    setLoading(true);
+    setErrorMsg(null);
 
-  // Filter orders by period & segment
-  const periodOrdersAll = useMemo(() => {
-    return orders.filter((o) => {
-      if (!inPeriod(o.created_at)) return false;
-      if (segmentFilter !== 'all') {
-        const seg = o.client_id ? clientMap.get(o.client_id)?.segment?.trim() : null;
-        if (segmentFilter === '__empty__') return !seg;
-        return seg === segmentFilter;
-      }
-      return true;
+    const qs = new URLSearchParams({
+      orgId: org.id,
+      tab,
+      excludeCancelled: String(excludeCancelled),
+      segment: segmentFilter,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders, rangeStart, rangeEnd, segmentFilter, clientMap]);
+    if (fromParam) qs.set('from', fromParam);
+    if (toParam) qs.set('to', toParam);
 
-  const cancelledOrders = useMemo(
-    () =>
-      periodOrdersAll.filter((o) =>
-        isCancelledStatus(o.status_id ? statusMap.get(o.status_id) : undefined)
-      ),
-    [periodOrdersAll, statusMap]
-  );
+    fetch(`/api/reports?${qs.toString()}`, { signal: controller.signal })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Помилка завантаження звіту');
+        return data as AnyReport;
+      })
+      .then((data) => {
+        cacheRef.current.set(key, data);
+        setReport(data);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError') return;
+        setErrorMsg(err instanceof Error ? err.message : 'Помилка запиту');
+        setLoading(false);
+      });
 
-  const activeOrders = useMemo(() => {
-    if (!excludeCancelled) return periodOrdersAll;
-    return periodOrdersAll.filter(
-      (o) => !isCancelledStatus(o.status_id ? statusMap.get(o.status_id) : undefined)
-    );
-  }, [periodOrdersAll, excludeCancelled, statusMap]);
+    return () => controller.abort();
+  }, [org.id, tab, fromParam, toParam, excludeCancelled, segmentFilter, preset]);
 
-  const activeOrderIds = useMemo(
-    () => new Set(activeOrders.map((o) => o.id)),
-    [activeOrders]
-  );
-
-  // Cashflow in period
-  const periodTransactions = useMemo(
-    () => transactions.filter((tx) => inPeriod(tx.occurred_at || tx.created_at)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [transactions, rangeStart, rangeEnd]
-  );
-
-  // 1. FINANCE & P&L METRICS
-  const financeMetrics = useMemo(() => {
-    const revenue = activeOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
-    const cost = activeOrders.reduce((s, o) => s + getOrderCost(o), 0);
-    const grossMargin = revenue - cost;
-    const marginPct = revenue > 0 ? Math.round((grossMargin / revenue) * 100) : 0;
-    const avgCheck = activeOrders.length > 0 ? revenue / activeOrders.length : 0;
-
-    let receivables = 0;
-    for (const o of activeOrders) {
-      const amt = Number(o.total_amount || 0);
-      const paid = paidByOrder.get(o.id) || 0;
-      if (amt > paid) receivables += amt - paid;
-    }
-
-    const cashIn = periodTransactions
-      .filter((t) => t.type === 'income')
-      .reduce((s, t) => s + Number(t.amount || 0), 0);
-    const cashOut = periodTransactions
-      .filter((t) => t.type === 'expense')
-      .reduce((s, t) => s + Number(t.amount || 0), 0);
-    const netProfit = grossMargin - cashOut;
-
-    const cancelledSum = cancelledOrders.reduce(
-      (s, o) => s + Number(o.total_amount || 0),
-      0
-    );
-
-    // By source
-    const bySource = new Map<
-      string,
-      { count: number; revenue: number; cost: number }
-    >();
-    for (const o of activeOrders) {
-      const src = o.source_name?.trim() || 'CRM';
-      const cur = bySource.get(src) || { count: 0, revenue: 0, cost: 0 };
-      cur.count += 1;
-      cur.revenue += Number(o.total_amount || 0);
-      cur.cost += getOrderCost(o);
-      bySource.set(src, cur);
-    }
-
-    // Expenses by category
-    const expenseByCat = new Map<string, number>();
-    for (const t of periodTransactions) {
-      if (t.type !== 'expense') continue;
-      const cat = t.category?.trim() || 'Інші витрати';
-      expenseByCat.set(cat, (expenseByCat.get(cat) || 0) + Number(t.amount || 0));
-    }
-
-    // Daily trend
-    const dailyMap = new Map<string, { revenue: number; cost: number; margin: number; count: number }>();
-    for (const o of activeOrders) {
-      const key = new Date(o.created_at).toISOString().slice(0, 10);
-      const cur = dailyMap.get(key) || { revenue: 0, cost: 0, margin: 0, count: 0 };
-      const amt = Number(o.total_amount || 0);
-      const c = getOrderCost(o);
-      cur.revenue += amt;
-      cur.cost += c;
-      cur.margin += amt - c;
-      cur.count += 1;
-      dailyMap.set(key, cur);
-    }
-    const dailySeries = Array.from(dailyMap.entries())
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .slice(-45)
-      .map(([date, val]) => ({
-        date,
-        label: new Date(`${date}T00:00:00`).toLocaleDateString('uk-UA', {
-          day: '2-digit',
-          month: '2-digit',
-        }),
-        ...val,
-      }));
-
-    return {
-      revenue,
-      cost,
-      grossMargin,
-      marginPct,
-      avgCheck,
-      receivables,
-      cashIn,
-      cashOut,
-      netProfit,
-      cancelledCount: cancelledOrders.length,
-      cancelledSum,
-      sources: Array.from(bySource.entries()).sort((a, b) => b[1].revenue - a[1].revenue),
-      expenses: Array.from(expenseByCat.entries()).sort((a, b) => b[1] - a[1]),
-      dailySeries,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeOrders, cancelledOrders, periodTransactions, paidByOrder]);
-
-  // 2. CLIENTS & AUDIENCE SEGMENTS
-  const clientMetrics = useMemo(() => {
-    const ordersByClientAllTime = new Map<string, number>();
-    for (const o of orders) {
-      if (!o.client_id) continue;
-      const st = o.status_id ? statusMap.get(o.status_id) : undefined;
-      if (excludeCancelled && isCancelledStatus(st)) continue;
-      ordersByClientAllTime.set(
-        o.client_id,
-        (ordersByClientAllTime.get(o.client_id) || 0) + 1
-      );
-    }
-
-    const byClient = new Map<
-      string,
-      {
-        client: ClientRow;
-        ordersCount: number;
-        revenue: number;
-        cost: number;
-        debt: number;
-      }
-    >();
-
-    for (const o of activeOrders) {
-      if (!o.client_id) continue;
-      const c = clientMap.get(o.client_id);
-      if (!c) continue;
-      const cur = byClient.get(c.id) || {
-        client: c,
-        ordersCount: 0,
-        revenue: 0,
-        cost: 0,
-        debt: 0,
-      };
-      const amt = Number(o.total_amount || 0);
-      const paid = paidByOrder.get(o.id) || 0;
-      cur.ordersCount += 1;
-      cur.revenue += amt;
-      cur.cost += getOrderCost(o);
-      if (amt > paid) cur.debt += amt - paid;
-      byClient.set(c.id, cur);
-    }
-
-    // Group by segment
-    const segMap = new Map<
-      string,
-      {
-        clientsTotal: number;
-        activeClients: number;
-        repeatClients: number;
-        ordersCount: number;
-        revenue: number;
-        cost: number;
-        debt: number;
-      }
-    >();
-
-    for (const c of clients) {
-      const seg = c.segment?.trim() || 'Без групи';
-      const cur = segMap.get(seg) || {
-        clientsTotal: 0,
-        activeClients: 0,
-        repeatClients: 0,
-        ordersCount: 0,
-        revenue: 0,
-        cost: 0,
-        debt: 0,
-      };
-      cur.clientsTotal += 1;
-      if ((ordersByClientAllTime.get(c.id) || 0) >= 2) {
-        cur.repeatClients += 1;
-      }
-      segMap.set(seg, cur);
-    }
-
-    for (const entry of byClient.values()) {
-      const seg = entry.client.segment?.trim() || 'Без групи';
-      const cur = segMap.get(seg);
-      if (!cur) continue;
-      cur.activeClients += 1;
-      cur.ordersCount += entry.ordersCount;
-      cur.revenue += entry.revenue;
-      cur.cost += entry.cost;
-      cur.debt += entry.debt;
-    }
-
-    let newClientsCount = 0;
-    let repeatClientsCount = 0;
-    for (const entry of byClient.values()) {
-      if ((ordersByClientAllTime.get(entry.client.id) || 0) >= 2) {
-        repeatClientsCount += 1;
-      } else {
-        newClientsCount += 1;
-      }
-    }
-
-    return {
-      segments: Array.from(segMap.entries()).sort((a, b) => b[1].revenue - a[1].revenue),
-      topClients: Array.from(byClient.values())
-        .sort((a, b) => b.revenue - a.revenue)
-        .slice(0, 30),
-      newClientsCount,
-      repeatClientsCount,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders, activeOrders, clients, clientMap, statusMap, excludeCancelled, paidByOrder]);
-
-  // 3. PRODUCTS & BRANDING
-  const productMetrics = useMemo(() => {
-    const activeItems = orderItems.filter((it) => activeOrderIds.has(it.order_id));
-    const totalItemRev = activeItems.reduce(
-      (s, it) => s + Number(it.unit_price || 0) * Number(it.qty || 1),
-      0
-    );
-
-    const byProduct = new Map<
-      string,
-      {
-        name: string;
-        category: string;
-        qty: number;
-        ordersSet: Set<string>;
-        revenue: number;
-        cost: number;
-      }
-    >();
-
-    const byBranding = new Map<
-      string,
-      { count: number; qty: number; revenue: number; cost: number }
-    >();
-
-    for (const it of activeItems) {
-      const prod = it.product_id ? productMap.get(it.product_id) : undefined;
-      const key = it.product_id || it.name.trim().toLowerCase();
-      const q = Number(it.qty || 1);
-      const rev = Number(it.unit_price || 0) * q;
-      const cost = Number(it.unit_cost || 0) * q;
-
-      const cur = byProduct.get(key) || {
-        name: prod?.name || it.name,
-        category: prod?.category?.trim() || 'Інше',
-        qty: 0,
-        ordersSet: new Set<string>(),
-        revenue: 0,
-        cost: 0,
-      };
-      cur.qty += q;
-      cur.ordersSet.add(it.order_id);
-      cur.revenue += rev;
-      cur.cost += cost;
-      byProduct.set(key, cur);
-
-      const method =
-        it.branding_method === 'dtf'
-          ? 'DTF-друк'
-          : it.branding_method === 'embroidery'
-            ? 'Вишивка'
-            : it.branding_method === 'sublimation'
-              ? 'Сублімація'
-              : 'Без брендування';
-      const bCur = byBranding.get(method) || { count: 0, qty: 0, revenue: 0, cost: 0 };
-      bCur.count += 1;
-      bCur.qty += q;
-      bCur.revenue += rev;
-      bCur.cost += cost;
-      byBranding.set(method, bCur);
-    }
-
-    return {
-      totalItemRev,
-      topProducts: Array.from(byProduct.values())
-        .sort((a, b) => b.revenue - a.revenue)
-        .slice(0, 40),
-      brandings: Array.from(byBranding.entries()).sort((a, b) => b[1].revenue - a[1].revenue),
-    };
-  }, [orderItems, activeOrderIds, productMap]);
-
-  // 4. PIPELINE & PRODUCTION
-  const pipelineMetrics = useMemo(() => {
-    const byStatus = statuses.map((st) => {
-      const list = periodOrdersAll.filter((o) => o.status_id === st.id);
-      const sum = list.reduce((s, o) => s + Number(o.total_amount || 0), 0);
-      return { status: st, count: list.length, sum };
-    });
-
-    const prodPending = activeOrders.filter((o) => o.production_status === 'pending').length;
-    const prodInProgress = activeOrders.filter((o) => o.production_status === 'in_progress').length;
-    const prodDone = activeOrders.filter((o) => o.production_status === 'done').length;
-
-    const nowMs = today.getTime();
-    const overdue = activeOrders.filter((o) => {
-      if (!o.deadline) return false;
-      const st = o.status_id ? statusMap.get(o.status_id) : undefined;
-      if (st?.is_final) return false;
-      return new Date(`${o.deadline}T23:59:59`).getTime() < nowMs;
-    }).length;
-
-    let durationSumHrs = 0;
-    let durationCount = 0;
-    for (const o of activeOrders) {
-      if (o.production_started_at && o.production_finished_at) {
-        const diff =
-          new Date(o.production_finished_at).getTime() -
-          new Date(o.production_started_at).getTime();
-        if (diff > 0) {
-          durationSumHrs += diff / 3600000;
-          durationCount += 1;
-        }
-      }
-    }
-    const avgProdHours = durationCount > 0 ? durationSumHrs / durationCount : null;
-
-    return {
-      byStatus,
-      prodPending,
-      prodInProgress,
-      prodDone,
-      overdue,
-      avgProdHours,
-    };
-  }, [statuses, periodOrdersAll, activeOrders, statusMap, today]);
-
-  // 5. COMMUNICATIONS & MANAGERS
-  const commsMetrics = useMemo(() => {
-    const periodLeads = leads.filter((l) => inPeriod(l.created_at));
-
-    const byCategory = new Map<
-      string,
-      { total: number; processed: number; interested: number; converted: number }
-    >();
-    for (const l of periodLeads) {
-      const cat =
-        l.category?.trim() ||
-        campaignMap.get(l.campaign_id)?.category?.trim() ||
-        'Без категорії';
-      const cur = byCategory.get(cat) || {
-        total: 0,
-        processed: 0,
-        interested: 0,
-        converted: 0,
-      };
-      cur.total += 1;
-      if (l.status !== 'new') cur.processed += 1;
-      if (l.status === 'interested') cur.interested += 1;
-      if (l.status === 'converted') cur.converted += 1;
-      byCategory.set(cat, cur);
-    }
-
-    const byManager = members.map((m) => {
-      const assigned = periodLeads.filter((l) => l.assigned_to === m.userId).length;
-      const called = periodLeads.filter((l) => l.last_called_by === m.userId);
-      const interested = called.filter((l) => l.status === 'interested').length;
-      const converted = called.filter((l) => l.status === 'converted').length;
-      const conv =
-        called.length > 0
-          ? Math.round(((interested + converted) / called.length) * 100)
-          : 0;
-      return {
-        ...m,
-        assigned,
-        called: called.length,
-        interested,
-        converted,
-        conv,
-      };
-    });
-
-    return {
-      totalLeads: periodLeads.length,
-      categories: Array.from(byCategory.entries()).sort((a, b) => b[1].total - a[1].total),
-      managers: byManager.sort((a, b) => b.called - a.called),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leads, members, campaignMap, rangeStart, rangeEnd]);
+  const fmt = (n: number) =>
+    n.toLocaleString('uk-UA', { maximumFractionDigits: 0 });
 
   function handleExportCsv() {
-    if (tab === 'finance') {
+    if (!report) return;
+    if (report.tab === 'finance') {
       downloadCsv(
         `report-finance-${preset}.csv`,
-        ['Джерело', 'Замовлень', 'Виручка', 'Собівартість', 'Маржа'],
-        financeMetrics.sources.map(([src, s]) => [
-          src,
+        ['Джерело', 'Замовлень', 'Виручка', 'Маржа'],
+        report.sources.map((s) => [
+          s.source,
           s.count,
           s.revenue.toFixed(2),
-          s.cost.toFixed(2),
-          (s.revenue - s.cost).toFixed(2),
+          s.margin !== null ? s.margin.toFixed(2) : '',
         ])
       );
-    } else if (tab === 'clients') {
+    } else if (report.tab === 'clients') {
       downloadCsv(
         `report-segments-${preset}.csv`,
-        ['Аудиторія', 'Усього клієнтів', 'Активних', 'Замовлень', 'Виручка', 'Маржа', 'Борг'],
-        clientMetrics.segments.map(([seg, s]) => [
-          seg,
+        ['Аудиторія', 'Усього клієнтів', 'Повторних', 'Замовлень', 'Виручка', 'Маржа', 'Борг'],
+        report.segments.map((s) => [
+          s.segment,
           s.clientsTotal,
-          s.activeClients,
+          s.repeatClients,
           s.ordersCount,
           s.revenue.toFixed(2),
-          (s.revenue - s.cost).toFixed(2),
+          s.margin !== null ? s.margin.toFixed(2) : '',
           s.debt.toFixed(2),
         ])
       );
-    } else if (tab === 'products') {
+    } else if (report.tab === 'products') {
       downloadCsv(
         `report-products-${preset}.csv`,
         ['Товар', 'Категорія', 'Шт', 'Замовлень', 'Виручка', 'Собівартість', 'Маржа'],
-        productMetrics.topProducts.map((p) => [
+        report.topProducts.map((p) => [
           p.name,
           p.category,
           p.qty,
-          p.ordersSet.size,
+          p.ordersCount,
           p.revenue.toFixed(2),
-          p.cost.toFixed(2),
-          (p.revenue - p.cost).toFixed(2),
+          p.cost !== null ? p.cost.toFixed(2) : '',
+          p.margin !== null ? p.margin.toFixed(2) : '',
         ])
       );
-    } else if (tab === 'pipeline') {
+    } else if (report.tab === 'pipeline') {
       downloadCsv(
         `report-pipeline-${preset}.csv`,
         ['Етап', 'Замовлень', 'Сума'],
-        pipelineMetrics.byStatus.map((s) => [s.status.name, s.count, s.sum.toFixed(2)])
+        report.byStatus.map((s) => [s.name, s.count, s.sum.toFixed(2)])
       );
     } else {
       downloadCsv(
         `report-comms-${preset}.csv`,
         ['Категорія', 'Усього', 'Опрацьовано', 'Цікавить', 'Клієнти'],
-        commsMetrics.categories.map(([cat, c]) => [
-          cat,
+        report.categories.map((c) => [
+          c.category,
           c.total,
           c.processed,
           c.interested,
@@ -770,13 +350,15 @@ export default function ReportsClient({
     }
   }
 
-  const fmt = (n: number) =>
-    n.toLocaleString('uk-UA', { maximumFractionDigits: 0 });
+  const finance = report?.tab === 'finance' ? report : null;
+  const clientsRep = report?.tab === 'clients' ? report : null;
+  const productsRep = report?.tab === 'products' ? report : null;
+  const pipelineRep = report?.tab === 'pipeline' ? report : null;
+  const commsRep = report?.tab === 'comms' ? report : null;
 
-  const maxDailyRev = Math.max(
-    ...financeMetrics.dailySeries.map((d) => d.revenue),
-    1
-  );
+  const maxDailyRev = finance
+    ? Math.max(...finance.dailySeries.map((d) => d.revenue), 1)
+    : 1;
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl space-y-5">
@@ -794,15 +376,16 @@ export default function ReportsClient({
               Звіти та аналітика
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Повна аналітика компанії: P&L, аудиторії клієнтів, маржинальність товарів, воронка та дзвінки
+              Серверна аналітика по запиту: P&L, аудиторії клієнтів, маржинальність товарів, воронка та дзвінки
             </p>
           </div>
         </div>
 
         <button
           type="button"
+          disabled={!report}
           onClick={handleExportCsv}
-          className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-white dark:text-slate-200"
+          className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-white disabled:opacity-50 dark:text-slate-200"
         >
           <Download className="h-3.5 w-3.5 text-indigo-500" />
           Експорт CSV
@@ -891,7 +474,7 @@ export default function ReportsClient({
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {(
           [
             ['finance', 'Фінанси та P&L', Wallet],
@@ -915,10 +498,30 @@ export default function ReportsClient({
             {label}
           </button>
         ))}
+
+        {loading && (
+          <span className="ml-2 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Рахуємо...
+          </span>
+        )}
       </div>
 
+      {errorMsg && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">
+          {errorMsg}
+        </div>
+      )}
+
+      {loading && !report && (
+        <div className="ios-glass flex items-center justify-center rounded-[26px] p-12 text-xs font-semibold text-slate-500">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-500" />
+          Завантаження звіту...
+        </div>
+      )}
+
       {/* TAB 1: FINANCE & P&L */}
-      {tab === 'finance' && (
+      {finance && (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <div className="ios-glass rounded-[22px] p-4">
@@ -926,10 +529,10 @@ export default function ReportsClient({
                 Виручка (замовл.)
               </p>
               <p className="mt-1 font-mono text-xl font-black text-slate-900 dark:text-white">
-                {fmt(financeMetrics.revenue)} {currency}
+                {fmt(finance.revenue)} {currency}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                {activeOrders.length} замовл. • сер. {fmt(financeMetrics.avgCheck)} {currency}
+                {finance.ordersCount} замовл. • сер. {fmt(finance.avgCheck)} {currency}
               </p>
             </div>
 
@@ -938,7 +541,7 @@ export default function ReportsClient({
                 Отримано в касу
               </p>
               <p className="mt-1 font-mono text-xl font-black text-emerald-600 dark:text-emerald-400">
-                {fmt(financeMetrics.cashIn)} {currency}
+                {fmt(finance.cashIn)} {currency}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
                 Реальні надходження
@@ -950,21 +553,21 @@ export default function ReportsClient({
                 Дебіторка (борг)
               </p>
               <p className="mt-1 font-mono text-xl font-black text-amber-600 dark:text-amber-400">
-                {fmt(financeMetrics.receivables)} {currency}
+                {fmt(finance.receivables)} {currency}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
                 Неоплачений залишок
               </p>
             </div>
 
-            {canViewCost && (
+            {canViewCost && finance.cost !== null && (
               <>
                 <div className="ios-glass rounded-[22px] p-4">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Собівартість
                   </p>
                   <p className="mt-1 font-mono text-xl font-black text-slate-700 dark:text-slate-200">
-                    {fmt(financeMetrics.cost)} {currency}
+                    {fmt(finance.cost)} {currency}
                   </p>
                   <p className="mt-1 text-[11px] text-slate-500">
                     По товарах і нанесенню
@@ -976,10 +579,10 @@ export default function ReportsClient({
                     Валова маржа
                   </p>
                   <p className="mt-1 font-mono text-xl font-black text-indigo-600 dark:text-indigo-400">
-                    {fmt(financeMetrics.grossMargin)} {currency}
+                    {fmt(finance.grossMargin ?? 0)} {currency}
                   </p>
                   <p className="mt-1 text-[11px] font-bold text-indigo-500">
-                    {financeMetrics.marginPct}% рентабельність
+                    {finance.marginPct ?? 0}% рентабельність
                   </p>
                 </div>
 
@@ -989,25 +592,25 @@ export default function ReportsClient({
                   </p>
                   <p
                     className={`mt-1 font-mono text-xl font-black ${
-                      financeMetrics.netProfit >= 0
+                      (finance.netProfit ?? 0) >= 0
                         ? 'text-emerald-600 dark:text-emerald-400'
                         : 'text-red-600 dark:text-red-400'
                     }`}
                   >
-                    {fmt(financeMetrics.netProfit)} {currency}
+                    {fmt(finance.netProfit ?? 0)} {currency}
                   </p>
                   <p className="mt-1 text-[11px] text-slate-500">
-                    Витрати каси: {fmt(financeMetrics.cashOut)} {currency}
+                    Витрати каси: {fmt(finance.cashOut)} {currency}
                   </p>
                 </div>
               </>
             )}
           </div>
 
-          {financeMetrics.cancelledCount > 0 && excludeCancelled && (
+          {finance.cancelledCount > 0 && excludeCancelled && (
             <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
-              Скасовано за період: <strong>{financeMetrics.cancelledCount}</strong> замовл. на суму{' '}
-              <strong>{fmt(financeMetrics.cancelledSum)} {currency}</strong> — виключено з виручки та маржі для точності звіту.
+              Скасовано за період: <strong>{finance.cancelledCount}</strong> замовл. на суму{' '}
+              <strong>{fmt(finance.cancelledSum)} {currency}</strong> — виключено з виручки та маржі для точності звіту.
             </div>
           )}
 
@@ -1017,13 +620,13 @@ export default function ReportsClient({
               <TrendingUp className="h-4 w-4 text-indigo-500" />
               Динаміка виручки та маржі по днях
             </h3>
-            {financeMetrics.dailySeries.length === 0 ? (
+            {finance.dailySeries.length === 0 ? (
               <p className="py-8 text-center text-xs text-slate-400">
                 Немає замовлень за обраний період.
               </p>
             ) : (
               <div className="flex h-44 items-end gap-1.5 overflow-x-auto pb-2">
-                {financeMetrics.dailySeries.map((d) => {
+                {finance.dailySeries.map((d) => {
                   const revH = Math.max(4, Math.round((d.revenue / maxDailyRev) * 140));
                   const marginH =
                     canViewCost && d.margin > 0
@@ -1058,7 +661,6 @@ export default function ReportsClient({
           </div>
 
           <div className="grid gap-5 lg:grid-cols-2">
-            {/* Sources */}
             <div className="ios-glass overflow-hidden rounded-[26px] p-5">
               <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
                 Продажі по джерелах
@@ -1074,10 +676,10 @@ export default function ReportsClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                    {financeMetrics.sources.map(([src, s]) => (
-                      <tr key={src}>
+                    {finance.sources.map((s) => (
+                      <tr key={s.source}>
                         <td className="py-2.5 font-bold text-slate-800 dark:text-slate-100">
-                          {src}
+                          {s.source}
                         </td>
                         <td className="py-2.5 text-right font-mono">{s.count}</td>
                         <td className="py-2.5 text-right font-mono font-bold">
@@ -1085,7 +687,7 @@ export default function ReportsClient({
                         </td>
                         {canViewCost && (
                           <td className="py-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            {fmt(s.revenue - s.cost)} {currency}
+                            {fmt(s.margin ?? 0)} {currency}
                           </td>
                         )}
                       </tr>
@@ -1095,12 +697,11 @@ export default function ReportsClient({
               </div>
             </div>
 
-            {/* Cashflow Expenses */}
             <div className="ios-glass overflow-hidden rounded-[26px] p-5">
               <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
                 Операційні витрати (Каса)
               </h3>
-              {financeMetrics.expenses.length === 0 ? (
+              {finance.expenses.length === 0 ? (
                 <p className="py-6 text-center text-xs text-slate-400">
                   Немає витрат у Касі за обраний період.
                 </p>
@@ -1114,13 +715,13 @@ export default function ReportsClient({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                      {financeMetrics.expenses.map(([cat, amt]) => (
-                        <tr key={cat}>
+                      {finance.expenses.map((ex) => (
+                        <tr key={ex.category}>
                           <td className="py-2.5 font-bold text-slate-800 dark:text-slate-100">
-                            {cat}
+                            {ex.category}
                           </td>
                           <td className="py-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400">
-                            -{fmt(amt)} {currency}
+                            -{fmt(ex.amount)} {currency}
                           </td>
                         </tr>
                       ))}
@@ -1134,7 +735,7 @@ export default function ReportsClient({
       )}
 
       {/* TAB 2: CLIENTS & AUDIENCE SEGMENTS */}
-      {tab === 'clients' && (
+      {clientsRep && (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="ios-glass rounded-[22px] p-4">
@@ -1142,7 +743,7 @@ export default function ReportsClient({
                 Усього клієнтів у базі
               </p>
               <p className="mt-1 font-mono text-2xl font-black text-slate-900 dark:text-white">
-                {clients.length}
+                {clientsRep.totalClients}
               </p>
             </div>
             <div className="ios-glass rounded-[22px] p-4">
@@ -1150,7 +751,7 @@ export default function ReportsClient({
                 Нові покупці (період)
               </p>
               <p className="mt-1 font-mono text-2xl font-black text-indigo-600 dark:text-indigo-400">
-                {clientMetrics.newClientsCount}
+                {clientsRep.newClientsCount}
               </p>
             </div>
             <div className="ios-glass rounded-[22px] p-4">
@@ -1158,7 +759,7 @@ export default function ReportsClient({
                 Повторні покупці
               </p>
               <p className="mt-1 font-mono text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                {clientMetrics.repeatClientsCount}
+                {clientsRep.repeatClientsCount}
               </p>
             </div>
             <div className="ios-glass rounded-[22px] p-4">
@@ -1190,35 +791,32 @@ export default function ReportsClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {clientMetrics.segments.map(([seg, s]) => {
-                    const avg = s.ordersCount > 0 ? s.revenue / s.ordersCount : 0;
-                    return (
-                      <tr key={seg}>
-                        <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
-                          {seg}
+                  {clientsRep.segments.map((s) => (
+                    <tr key={s.segment}>
+                      <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
+                        {s.segment}
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono">{s.clientsTotal}</td>
+                      <td className="py-2.5 px-2 text-right font-mono text-indigo-600 dark:text-indigo-400">
+                        {s.repeatClients}
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono">{s.ordersCount}</td>
+                      <td className="py-2.5 px-2 text-right font-mono font-bold">
+                        {fmt(s.revenue)} {currency}
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono">
+                        {fmt(s.avgCheck)} {currency}
+                      </td>
+                      {canViewCost && (
+                        <td className="py-2.5 px-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          {fmt(s.margin ?? 0)} {currency}
                         </td>
-                        <td className="py-2.5 px-2 text-right font-mono">{s.clientsTotal}</td>
-                        <td className="py-2.5 px-2 text-right font-mono text-indigo-600 dark:text-indigo-400">
-                          {s.repeatClients}
-                        </td>
-                        <td className="py-2.5 px-2 text-right font-mono">{s.ordersCount}</td>
-                        <td className="py-2.5 px-2 text-right font-mono font-bold">
-                          {fmt(s.revenue)} {currency}
-                        </td>
-                        <td className="py-2.5 px-2 text-right font-mono">
-                          {fmt(avg)} {currency}
-                        </td>
-                        {canViewCost && (
-                          <td className="py-2.5 px-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            {fmt(s.revenue - s.cost)} {currency}
-                          </td>
-                        )}
-                        <td className="py-2.5 pl-2 text-right font-mono text-amber-600 dark:text-amber-400">
-                          {fmt(s.debt)} {currency}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                      )}
+                      <td className="py-2.5 pl-2 text-right font-mono text-amber-600 dark:text-amber-400">
+                        {fmt(s.debt)} {currency}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -1241,18 +839,18 @@ export default function ReportsClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {clientMetrics.topClients.map((row) => (
-                    <tr key={row.client.id}>
+                  {clientsRep.topClients.map((row) => (
+                    <tr key={row.id}>
                       <td className="py-2.5 pr-3">
                         <Link
-                          href={`/w/${org.slug}/clients/${row.client.id}`}
+                          href={`/w/${org.slug}/clients/${row.id}`}
                           className="font-bold text-indigo-600 hover:underline dark:text-indigo-400"
                         >
-                          {row.client.company_name || row.client.contact_person}
+                          {row.name}
                         </Link>
                       </td>
                       <td className="py-2.5 px-2 text-slate-500">
-                        {row.client.segment || '—'}
+                        {row.segment || '—'}
                       </td>
                       <td className="py-2.5 px-2 text-right font-mono">{row.ordersCount}</td>
                       <td className="py-2.5 px-2 text-right font-mono font-bold">
@@ -1260,7 +858,7 @@ export default function ReportsClient({
                       </td>
                       {canViewCost && (
                         <td className="py-2.5 px-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                          {fmt(row.revenue - row.cost)} {currency}
+                          {fmt(row.margin ?? 0)} {currency}
                         </td>
                       )}
                       <td className="py-2.5 pl-2 text-right font-mono text-amber-600">
@@ -1276,7 +874,7 @@ export default function ReportsClient({
       )}
 
       {/* TAB 3: PRODUCTS & BRANDING */}
-      {tab === 'products' && (
+      {productsRep && (
         <div className="space-y-5">
           <div className="ios-glass overflow-hidden rounded-[26px] p-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
@@ -1284,19 +882,22 @@ export default function ReportsClient({
               Розбивка за типом нанесення / брендування
             </h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {productMetrics.brandings.map(([method, b]) => (
+              {productsRep.brandings.map((b) => (
                 <div
-                  key={method}
+                  key={b.method}
                   className="rounded-2xl border border-white/70 bg-white/60 p-3.5 dark:border-white/10 dark:bg-white/5"
                 >
                   <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {method}
+                    {b.method}
                   </p>
                   <p className="mt-1 font-mono text-lg font-black text-indigo-600 dark:text-indigo-400">
                     {fmt(b.revenue)} {currency}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-500">
-                    {b.qty} шт • маржа {fmt(b.revenue - b.cost)} {currency}
+                    {b.qty} шт
+                    {canViewCost && b.margin !== null
+                      ? ` • маржа ${fmt(b.margin)} ${currency}`
+                      : ''}
                   </p>
                 </div>
               ))}
@@ -1326,41 +927,32 @@ export default function ReportsClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {productMetrics.topProducts.map((p) => {
-                    const share =
-                      productMetrics.totalItemRev > 0
-                        ? ((p.revenue / productMetrics.totalItemRev) * 100).toFixed(1)
-                        : '0';
-                    const margin = p.revenue - p.cost;
-                    return (
-                      <tr key={`${p.name}-${p.category}`}>
-                        <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
-                          {p.name}
-                        </td>
-                        <td className="py-2.5 px-2 text-slate-500">{p.category}</td>
-                        <td className="py-2.5 px-2 text-right font-mono">{p.qty}</td>
-                        <td className="py-2.5 px-2 text-right font-mono">
-                          {p.ordersSet.size}
-                        </td>
-                        <td className="py-2.5 px-2 text-right font-mono font-bold">
-                          {fmt(p.revenue)} {currency}
-                        </td>
-                        <td className="py-2.5 px-2 text-right font-mono text-indigo-600 dark:text-indigo-400">
-                          {share}%
-                        </td>
-                        {canViewCost && (
-                          <>
-                            <td className="py-2.5 px-2 text-right font-mono">
-                              {fmt(p.cost)} {currency}
-                            </td>
-                            <td className="py-2.5 pl-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                              {fmt(margin)} {currency}
-                            </td>
-                          </>
-                        )}
-                      </tr>
-                    );
-                  })}
+                  {productsRep.topProducts.map((p) => (
+                    <tr key={`${p.name}-${p.category}`}>
+                      <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
+                        {p.name}
+                      </td>
+                      <td className="py-2.5 px-2 text-slate-500">{p.category}</td>
+                      <td className="py-2.5 px-2 text-right font-mono">{p.qty}</td>
+                      <td className="py-2.5 px-2 text-right font-mono">{p.ordersCount}</td>
+                      <td className="py-2.5 px-2 text-right font-mono font-bold">
+                        {fmt(p.revenue)} {currency}
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono text-indigo-600 dark:text-indigo-400">
+                        {p.sharePct}%
+                      </td>
+                      {canViewCost && (
+                        <>
+                          <td className="py-2.5 px-2 text-right font-mono">
+                            {fmt(p.cost ?? 0)} {currency}
+                          </td>
+                          <td className="py-2.5 pl-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {fmt(p.margin ?? 0)} {currency}
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -1369,7 +961,7 @@ export default function ReportsClient({
       )}
 
       {/* TAB 4: PIPELINE & PRODUCTION */}
-      {tab === 'pipeline' && (
+      {pipelineRep && (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <div className="ios-glass rounded-[22px] p-4">
@@ -1377,7 +969,7 @@ export default function ReportsClient({
                 Очікують виробництва
               </p>
               <p className="mt-1 font-mono text-2xl font-black text-amber-600">
-                {pipelineMetrics.prodPending}
+                {pipelineRep.prodPending}
               </p>
             </div>
             <div className="ios-glass rounded-[22px] p-4">
@@ -1385,7 +977,7 @@ export default function ReportsClient({
                 У роботі в цеху
               </p>
               <p className="mt-1 font-mono text-2xl font-black text-indigo-600">
-                {pipelineMetrics.prodInProgress}
+                {pipelineRep.prodInProgress}
               </p>
             </div>
             <div className="ios-glass rounded-[22px] p-4">
@@ -1393,7 +985,7 @@ export default function ReportsClient({
                 Вироблено
               </p>
               <p className="mt-1 font-mono text-2xl font-black text-emerald-600">
-                {pipelineMetrics.prodDone}
+                {pipelineRep.prodDone}
               </p>
             </div>
             <div className="ios-glass rounded-[22px] p-4">
@@ -1401,7 +993,7 @@ export default function ReportsClient({
                 Прострочені дедлайни
               </p>
               <p className="mt-1 font-mono text-2xl font-black text-rose-600">
-                {pipelineMetrics.overdue}
+                {pipelineRep.overdue}
               </p>
             </div>
             <div className="ios-glass rounded-[22px] p-4">
@@ -1409,8 +1001,8 @@ export default function ReportsClient({
                 Сер. час виробництва
               </p>
               <p className="mt-1 font-mono text-2xl font-black text-slate-900 dark:text-white">
-                {pipelineMetrics.avgProdHours !== null
-                  ? `${pipelineMetrics.avgProdHours.toFixed(1)} год`
+                {pipelineRep.avgProdHours !== null
+                  ? `${pipelineRep.avgProdHours.toFixed(1)} год`
                   : '—'}
               </p>
             </div>
@@ -1430,15 +1022,15 @@ export default function ReportsClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {pipelineMetrics.byStatus.map((row) => (
-                    <tr key={row.status.id}>
+                  {pipelineRep.byStatus.map((row) => (
+                    <tr key={row.id}>
                       <td className="py-2.5 pr-3">
                         <span className="inline-flex items-center gap-2 font-bold text-slate-900 dark:text-white">
                           <span
                             className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: row.status.color }}
+                            style={{ backgroundColor: row.color }}
                           />
-                          {row.status.name}
+                          {row.name}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono font-bold">
@@ -1457,11 +1049,11 @@ export default function ReportsClient({
       )}
 
       {/* TAB 5: COMMUNICATIONS & MANAGERS */}
-      {tab === 'comms' && (
+      {commsRep && (
         <div className="space-y-5">
           <div className="ios-glass overflow-hidden rounded-[26px] p-5">
             <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-              Конверсія обдзвонів по категоріях / нішах ({commsMetrics.totalLeads} лідів)
+              Конверсія обдзвонів по категоріях / нішах ({commsRep.totalLeads} лідів)
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -1476,15 +1068,15 @@ export default function ReportsClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {commsMetrics.categories.map(([cat, c]) => {
+                  {commsRep.categories.map((c) => {
                     const conv =
                       c.processed > 0
                         ? Math.round(((c.interested + c.converted) / c.processed) * 100)
                         : 0;
                     return (
-                      <tr key={cat}>
+                      <tr key={c.category}>
                         <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
-                          {cat}
+                          {c.category}
                         </td>
                         <td className="py-2.5 px-2 text-right font-mono">{c.total}</td>
                         <td className="py-2.5 px-2 text-right font-mono">{c.processed}</td>
@@ -1522,7 +1114,7 @@ export default function ReportsClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {commsMetrics.managers.map((m) => (
+                  {commsRep.managers.map((m) => (
                     <tr key={m.userId}>
                       <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
                         {m.name}
