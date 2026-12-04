@@ -153,6 +153,88 @@ export default function OrdersClient({
   const [modalDeadline, setModalDeadline] = useState('');
   const [movingStage, setMovingStage] = useState(false);
 
+  const defaultDoneStage =
+    statuses.find(
+      (s) => s.is_final && !/скасов/i.test(s.name)
+    ) ||
+    statuses.find((s) => /виконан|отриман|завершен/i.test(s.name)) ||
+    statuses[statuses.length - 1];
+  const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
+  const [bulkTargetStageId, setBulkTargetStageId] = useState(
+    defaultDoneStage?.id || statuses[0]?.id || ''
+  );
+  const [bulkDeadline, setBulkDeadline] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [bulkMoving, setBulkMoving] = useState(false);
+
+  function toggleOrderSelection(orderId: string) {
+    setSelectedOrderIds((prev) =>
+      prev.includes(orderId)
+        ? prev.filter((id) => id !== orderId)
+        : [...prev, orderId]
+    );
+  }
+
+  async function handleBulkMove() {
+    if (selectedOrderIds.length === 0 || !bulkTargetStageId || bulkMoving) {
+      return;
+    }
+    setBulkMoving(true);
+    setStatusError(null);
+
+    const movedIds: string[] = [];
+    const errors: string[] = [];
+    const targetStage = statuses.find((s) => s.id === bulkTargetStageId);
+    const needsDeadline =
+      targetStage &&
+      targetStage.position > 0 &&
+      !/скасов/i.test(targetStage.name);
+
+    for (const orderId of selectedOrderIds) {
+      const ord = orders.find((o) => o.id === orderId);
+      const effectiveDeadline =
+        ord?.deadline || (needsDeadline ? bulkDeadline || undefined : undefined);
+
+      const res = await fetch('/api/orders/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orgId: org.id,
+          orderId,
+          newStatusId: bulkTargetStageId,
+          deadline: effectiveDeadline,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errors.push(`#${ord?.order_number || orderId}: ${data.error || 'Помилка'}`);
+      } else {
+        movedIds.push(orderId);
+      }
+    }
+
+    if (movedIds.length > 0) {
+      setOrders((prev) =>
+        prev.map((o) =>
+          movedIds.includes(o.id)
+            ? {
+                ...o,
+                status_id: bulkTargetStageId,
+                deadline: o.deadline || (needsDeadline ? bulkDeadline : o.deadline),
+              }
+            : o
+        )
+      );
+      setSelectedOrderIds((prev) => prev.filter((id) => !movedIds.includes(id)));
+      router.refresh();
+    }
+    if (errors.length > 0) {
+      setStatusError(errors.slice(0, 3).join(' • '));
+    }
+    setBulkMoving(false);
+  }
+
   const orders = search.trim() && searchResults ? searchResults : localOrders;
 
   useEffect(() => {
@@ -877,6 +959,14 @@ export default function OrdersClient({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedOrderIds.includes(ord.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggleOrderSelection(ord.id)}
+                        aria-label={`Обрати замовлення #${ord.order_number}`}
+                        className="h-4 w-4 rounded accent-indigo-600"
+                      />
                       <span className="rounded-lg bg-slate-900/[0.06] px-2 py-1 font-mono text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
                         #{ord.order_number}
                       </span>
@@ -1107,6 +1197,14 @@ export default function OrdersClient({
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <div className="flex min-w-0 items-center gap-1.5">
+                            <input
+                              type="checkbox"
+                              checked={selectedOrderIds.includes(ord.id)}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={() => toggleOrderSelection(ord.id)}
+                              aria-label={`Обрати замовлення #${ord.order_number}`}
+                              className="h-3.5 w-3.5 shrink-0 rounded accent-indigo-600"
+                            />
                             <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-400">
                               #{ord.order_number}
                             </span>
@@ -1252,6 +1350,22 @@ export default function OrdersClient({
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-900/[0.06] bg-white/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
                   <tr>
+                    <th className="w-10 px-4 py-3.5">
+                      <input
+                        type="checkbox"
+                        checked={
+                          orders.length > 0 &&
+                          orders.every((o) => selectedOrderIds.includes(o.id))
+                        }
+                        onChange={(e) =>
+                          setSelectedOrderIds(
+                            e.target.checked ? orders.map((o) => o.id) : []
+                          )
+                        }
+                        aria-label="Обрати всі замовлення"
+                        className="h-4 w-4 rounded accent-indigo-600"
+                      />
+                    </th>
                     <th className="px-5 py-3.5">№</th>
                     <th className="px-5 py-3.5">Дата і час</th>
                     <th className="px-5 py-3.5">Клієнт</th>
@@ -1272,6 +1386,18 @@ export default function OrdersClient({
                         }
                         className="cursor-pointer transition hover:bg-white/60 dark:hover:bg-white/[0.04]"
                       >
+                        <td
+                          className="px-4 py-3.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedOrderIds.includes(ord.id)}
+                            onChange={() => toggleOrderSelection(ord.id)}
+                            aria-label={`Обрати замовлення #${ord.order_number}`}
+                            className="h-4 w-4 rounded accent-indigo-600"
+                          />
+                        </td>
                         <td className="px-5 py-3.5">
                           <span className="rounded-lg bg-slate-900/[0.05] px-2 py-1 font-mono text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
                             #{ord.order_number}
@@ -1345,6 +1471,57 @@ export default function OrdersClient({
           </div>
         )}
       </div>
+
+      {/* Floating Bulk Action Bar */}
+      {selectedOrderIds.length > 0 && (
+        <div className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-indigo-200 bg-white/95 p-3 shadow-2xl backdrop-blur-xl dark:border-indigo-500/30 dark:bg-[#0d1220]/95 lg:bottom-5">
+          <div className="flex items-center gap-2.5">
+            <span className="rounded-xl bg-indigo-600 px-2.5 py-1 text-xs font-extrabold text-white">
+              Обрано: {selectedOrderIds.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedOrderIds([])}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              Зняти
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={bulkTargetStageId}
+              onChange={(e) => setBulkTargetStageId(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:border-white/10 dark:bg-[#131722] dark:text-white"
+            >
+              {statuses.map((s) => (
+                <option key={s.id} value={s.id}>
+                  → {s.name}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="date"
+              value={bulkDeadline}
+              onChange={(e) => setBulkDeadline(e.target.value)}
+              title="Дедлайн для замовлень без дедлайну"
+              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-[#131722] dark:text-white"
+            />
+
+            <button
+              type="button"
+              disabled={bulkMoving}
+              onClick={handleBulkMove}
+              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-sm disabled:opacity-60"
+              style={{ backgroundColor: org.primary_color }}
+            >
+              {bulkMoving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Перенести
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Pagination */}
       {totalPages > 1 && (
