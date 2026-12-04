@@ -120,15 +120,16 @@ export async function GET(request: Request) {
         total_amount: number;
         total_cost: number | null;
         production_status: string | null;
-        production_started_at: string | null;
-        production_finished_at: string | null;
+        production_accepted_at: string | null;
+        production_completed_at: string | null;
+        production_elapsed_seconds: number | null;
         deadline: string | null;
         created_at: string;
       }>((f, t) => {
         let q = admin
           .from('orders')
           .select(
-            'id, status_id, client_id, source_name, total_amount, total_cost, production_status, production_started_at, production_finished_at, deadline, created_at'
+            'id, status_id, client_id, source_name, total_amount, total_cost, production_status, production_accepted_at, production_completed_at, production_elapsed_seconds, deadline, created_at'
           )
           .eq('org_id', orgId);
         if (startIso) q = q.gte('created_at', startIso);
@@ -668,10 +669,13 @@ export async function GET(request: Request) {
       let durationSumHrs = 0;
       let durationCount = 0;
       for (const o of activeOrders) {
-        if (o.production_started_at && o.production_finished_at) {
+        if (o.production_elapsed_seconds && o.production_elapsed_seconds > 0) {
+          durationSumHrs += o.production_elapsed_seconds / 3600;
+          durationCount += 1;
+        } else if (o.production_accepted_at && o.production_completed_at) {
           const diff =
-            new Date(o.production_finished_at).getTime() -
-            new Date(o.production_started_at).getTime();
+            new Date(o.production_completed_at).getTime() -
+            new Date(o.production_accepted_at).getTime();
           if (diff > 0) {
             durationSumHrs += diff / 3600000;
             durationCount += 1;
