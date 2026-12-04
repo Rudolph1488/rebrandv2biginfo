@@ -1,12 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import type { Organization, OrgPermissions, OrgRole } from '@/types/crm';
 import type { MembershipWithOrg } from '@/lib/auth';
 import ThemeToggle from './ThemeToggle';
+import {
+  MobileDockCustomizerModal,
+  type DockNavItem,
+} from './MobileDockCustomizerModal';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -31,6 +35,7 @@ import {
   Calculator,
   BarChart3,
   CheckSquare,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface Props {
@@ -54,6 +59,35 @@ export default function WorkspaceSidebar({
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [dockCustomizerOpen, setDockCustomizerOpen] = useState(false);
+
+  const dockStorageKey = `centrum_mobile_dock_${org.id}`;
+  const rawDockKeys = useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener('storage', onStoreChange);
+      window.addEventListener('centrum-dock-change', onStoreChange);
+      return () => {
+        window.removeEventListener('storage', onStoreChange);
+        window.removeEventListener('centrum-dock-change', onStoreChange);
+      };
+    },
+    () => window.localStorage.getItem(dockStorageKey),
+    () => null
+  );
+
+  let customDockKeys: string[] | null = null;
+  if (rawDockKeys) {
+    try {
+      const parsed = JSON.parse(rawDockKeys);
+      if (Array.isArray(parsed)) {
+        customDockKeys = parsed
+          .filter((k): k is string => typeof k === 'string')
+          .slice(0, 4);
+      }
+    } catch {
+      customDockKeys = null;
+    }
+  }
 
   const isAdmin = role === 'owner' || role === 'admin' || isSuperAdmin;
   const isProducerOnly =
@@ -69,24 +103,28 @@ export default function WorkspaceSidebar({
       title: 'Операційка',
       items: [
         {
+          key: 'overview',
           label: 'Огляд',
           href: base,
           icon: LayoutDashboard,
           visible: !isProducerOnly,
         },
         {
+          key: 'orders',
           label: 'Замовлення',
           href: `${base}/orders`,
           icon: ShoppingCart,
           visible: isAdmin || permissions.orders,
         },
         {
+          key: 'calculator',
           label: 'Калькулятор',
           href: `${base}/calculator`,
           icon: Calculator,
           visible: isAdmin || permissions.orders,
         },
         {
+          key: 'calendar',
           label: 'Календар',
           href: `${base}/calendar`,
           icon: CalendarDays,
@@ -97,6 +135,7 @@ export default function WorkspaceSidebar({
             role === 'producer',
         },
         {
+          key: 'tasks',
           label: 'Задачі',
           href: `${base}/tasks`,
           icon: CheckSquare,
@@ -107,6 +146,7 @@ export default function WorkspaceSidebar({
             Boolean(permissions.communications),
         },
         {
+          key: 'production',
           label: 'Виробництво',
           href: `${base}/production`,
           icon: Factory,
@@ -116,6 +156,7 @@ export default function WorkspaceSidebar({
             role === 'producer',
         },
         {
+          key: 'packing',
           label: 'Пакування',
           href: `${base}/packing`,
           icon: PackageCheck,
@@ -126,12 +167,14 @@ export default function WorkspaceSidebar({
             role === 'producer',
         },
         {
+          key: 'communications',
           label: 'Комунікації',
           href: `${base}/communications`,
           icon: PhoneCall,
           visible: isAdmin || Boolean(permissions.communications),
         },
         {
+          key: 'clients',
           label: 'Клієнти',
           href: `${base}/clients`,
           icon: Users,
@@ -143,30 +186,35 @@ export default function WorkspaceSidebar({
       title: 'Склад і Фінанси',
       items: [
         {
+          key: 'products',
           label: 'Номенклатура',
           href: `${base}/products`,
           icon: Package,
           visible: isAdmin || permissions.products,
         },
         {
+          key: 'warehouses',
           label: 'Склади',
           href: `${base}/warehouses`,
           icon: Warehouse,
           visible: isAdmin || Boolean(permissions.warehouses),
         },
         {
+          key: 'supplies',
           label: 'Постачання',
           href: `${base}/supplies`,
           icon: PackagePlus,
           visible: isAdmin || Boolean(permissions.warehouses),
         },
         {
+          key: 'cashflow',
           label: 'Каса',
           href: `${base}/cashflow`,
           icon: Wallet,
           visible: isAdmin || permissions.cashflow,
         },
         {
+          key: 'reports',
           label: 'Звіти',
           href: `${base}/reports`,
           icon: BarChart3,
@@ -178,12 +226,14 @@ export default function WorkspaceSidebar({
       title: 'Система',
       items: [
         {
+          key: 'settings',
           label: 'Налаштування',
           href: `${base}/settings`,
           icon: Settings,
           visible: isAdmin || permissions.settings,
         },
         {
+          key: 'wiki',
           label: 'Документація (Wiki)',
           href: '/wiki',
           icon: BookOpen,
@@ -193,43 +243,23 @@ export default function WorkspaceSidebar({
     },
   ];
 
+  const availableDockItems: DockNavItem[] = sections
+    .flatMap((s) => s.items)
+    .filter((i) => i.visible)
+    .map(({ key, label, href, icon }) => ({ key, label, href, icon }));
+
+  const defaultDockKeys = isProducerOnly
+    ? ['production', 'calendar']
+    : ['overview', 'orders', 'clients', 'warehouses'];
+
+  const effectiveDockKeys = customDockKeys ?? defaultDockKeys;
+  const dockItemMap = new Map(availableDockItems.map((i) => [i.key, i]));
+
   // Primary tabs for mobile bottom bar
-  const mobileTabs = isProducerOnly
-    ? [
-        {
-          label: 'Виробництво',
-          href: `${base}/production`,
-          icon: Factory,
-          visible: true,
-        },
-        {
-          label: 'Календар',
-          href: `${base}/calendar`,
-          icon: CalendarDays,
-          visible: true,
-        },
-      ]
-    : [
-        { label: 'Огляд', href: base, icon: LayoutDashboard, visible: true },
-        {
-          label: 'Замовлення',
-          href: `${base}/orders`,
-          icon: ShoppingCart,
-          visible: isAdmin || permissions.orders,
-        },
-        {
-          label: 'Клієнти',
-          href: `${base}/clients`,
-          icon: Users,
-          visible: isAdmin || permissions.clients,
-        },
-        {
-          label: 'Склади',
-          href: `${base}/warehouses`,
-          icon: Warehouse,
-          visible: isAdmin || Boolean(permissions.warehouses),
-        },
-      ].filter((t) => t.visible);
+  const mobileTabs = effectiveDockKeys
+    .map((k) => dockItemMap.get(k))
+    .filter((i): i is DockNavItem => Boolean(i))
+    .slice(0, 4);
 
   async function handleLogout() {
     const supabase = createClient();
@@ -397,6 +427,17 @@ export default function WorkspaceSidebar({
         </div>
         <button
           type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            setDockCustomizerOpen(true);
+          }}
+          className="mb-1 flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-indigo-600 transition hover:bg-indigo-50/80 dark:text-indigo-400 dark:hover:bg-indigo-500/10 lg:hidden"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          Налаштувати швидке меню
+        </button>
+        <button
+          type="button"
           onClick={handleLogout}
           className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-white/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
         >
@@ -526,6 +567,31 @@ export default function WorkspaceSidebar({
           </button>
         </div>
       </nav>
+
+      {dockCustomizerOpen && (
+        <MobileDockCustomizerModal
+          onClose={() => setDockCustomizerOpen(false)}
+          availableItems={availableDockItems}
+          selectedKeys={mobileTabs.map((t) => t.key)}
+          primaryColor={org.primary_color}
+          onSave={(keys) => {
+            try {
+              window.localStorage.setItem(dockStorageKey, JSON.stringify(keys));
+              window.dispatchEvent(new Event('centrum-dock-change'));
+            } catch {
+              // ignore storage errors
+            }
+          }}
+          onReset={() => {
+            try {
+              window.localStorage.removeItem(dockStorageKey);
+              window.dispatchEvent(new Event('centrum-dock-change'));
+            } catch {
+              // ignore storage errors
+            }
+          }}
+        />
+      )}
     </>
   );
 }
