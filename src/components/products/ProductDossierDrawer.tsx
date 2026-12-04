@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import type {
   BrandingMode,
   ProductCategoryRecord,
@@ -62,37 +61,32 @@ export function ProductDossierDrawer({
     e.preventDefault();
     setSaving(true);
     setSavedMsg(false);
-    const supabase = createClient();
-
     const chosenCat = categoryId
       ? categories.find((c) => c.id === categoryId) || null
       : null;
 
-    const payload: Record<string, unknown> = {
-      name: name.trim(),
-      sku: sku.trim() || null,
-      category: chosenCat ? chosenCat.name : null,
-      sale_price: Number(salePrice) || 0,
-      unit: unit.trim() || 'шт',
-      updated_at: new Date().toISOString(),
-    };
-    if (!categoriesMigrationMissing) {
-      payload.category_id = chosenCat ? chosenCat.id : null;
-    }
-    if (canViewCost) {
-      payload.cost_price = Number(costPrice) || 0;
-    }
-
-    const { data, error } = await supabase
-      .from('products')
-      .update(payload)
-      .eq('id', product.id)
-      .select()
-      .single();
+    const res = await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save_product',
+        orgId: product.org_id,
+        id: product.id,
+        name: name.trim(),
+        sku: sku.trim() || null,
+        category: chosenCat ? chosenCat.name : null,
+        categoryId: chosenCat ? chosenCat.id : null,
+        categoriesMigrationMissing,
+        salePrice: Number(salePrice) || 0,
+        ...(canViewCost ? { costPrice: Number(costPrice) || 0 } : {}),
+        unit: unit.trim() || 'шт',
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
 
     setSaving(false);
-    if (!error && data) {
-      onSaved(data as ProductRecord);
+    if (res.ok && json.data) {
+      onSaved(json.data as ProductRecord);
       setSavedMsg(true);
       setTimeout(() => setSavedMsg(false), 2500);
     }

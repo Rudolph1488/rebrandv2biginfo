@@ -14,7 +14,6 @@ import {
   ShoppingCart,
   User,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import type { Organization } from '@/types/crm';
 
 interface ClientTask {
@@ -139,21 +138,20 @@ export default function TasksClient({
 
   async function handleCompleteTask(kind: 'client' | 'lead', id: string) {
     setBusyId(`${kind}-${id}`);
-    const supabase = createClient();
-    if (kind === 'client') {
-      const { error } = await supabase
-        .from('clients')
-        .update({ next_follow_up_at: null })
-        .eq('id', id);
-      if (!error) {
+    const res = await fetch('/api/tasks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgId: org.id,
+        kind,
+        id,
+        action: 'complete',
+      }),
+    });
+    if (res.ok) {
+      if (kind === 'client') {
         setClientTasks((prev) => prev.filter((c) => c.id !== id));
-      }
-    } else {
-      const { error } = await supabase
-        .from('call_leads')
-        .update({ next_call_at: null })
-        .eq('id', id);
-      if (!error) {
+      } else {
         setLeadTasks((prev) => prev.filter((l) => l.id !== id));
       }
     }
@@ -169,25 +167,25 @@ export default function TasksClient({
     const nextDate = new Date(currentIso);
     nextDate.setDate(nextDate.getDate() + 1);
     const nextIso = nextDate.toISOString();
-    const supabase = createClient();
-    if (kind === 'client') {
-      const { error } = await supabase
-        .from('clients')
-        .update({ next_follow_up_at: nextIso })
-        .eq('id', id);
-      if (!error) {
+    const res = await fetch('/api/tasks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgId: org.id,
+        kind,
+        id,
+        action: 'snooze',
+        nextIso,
+      }),
+    });
+    if (res.ok) {
+      if (kind === 'client') {
         setClientTasks((prev) =>
           prev.map((c) =>
             c.id === id ? { ...c, next_follow_up_at: nextIso } : c
           )
         );
-      }
-    } else {
-      const { error } = await supabase
-        .from('call_leads')
-        .update({ next_call_at: nextIso })
-        .eq('id', id);
-      if (!error) {
+      } else {
         setLeadTasks((prev) =>
           prev.map((l) => (l.id === id ? { ...l, next_call_at: nextIso } : l))
         );

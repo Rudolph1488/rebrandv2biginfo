@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import type { OrderRecord, OrderStatus, Organization } from '@/types/crm';
 import {
   AlertTriangle,
@@ -195,17 +194,21 @@ export default function CalendarClient({
     setUpdatingId(orderId);
     setErrorMsg(null);
 
-    const supabase = createClient();
-    const { error } = await supabase
-      .from('orders')
-      .update({ deadline: newDeadline })
-      .eq('id', orderId)
-      .eq('org_id', org.id);
+    const res = await fetch(`/api/orders/${orderId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'update_deadline',
+        orgId: org.id,
+        deadline: newDeadline,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
 
     setUpdatingId(null);
 
-    if (error) {
-      setErrorMsg(error.message || 'Не вдалося оновити дедлайн');
+    if (!res.ok) {
+      setErrorMsg(json.error || 'Не вдалося оновити дедлайн');
       return;
     }
 

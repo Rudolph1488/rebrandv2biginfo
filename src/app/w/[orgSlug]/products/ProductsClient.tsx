@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import {
   DEFAULT_DTF_SETTINGS,
   type DtfRollSettings,
@@ -228,50 +227,44 @@ export default function ProductsClient({
     setModalOpen(true);
   }
 
+  async function postProductsApi(payload: Record<string, unknown>) {
+    const res = await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => ({}));
+    return { ok: res.ok, data: json.data };
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    const supabase = createClient();
 
     const chosenCat = categoryId ? categoryMap.get(categoryId) || null : null;
-    const payload: Record<string, unknown> = {
-      org_id: org.id,
+    const res = await postProductsApi({
+      action: 'save_product',
+      orgId: org.id,
+      ...(editingId ? { id: editingId } : {}),
       name: name.trim(),
       sku: sku.trim() || null,
       category: chosenCat ? chosenCat.name : null,
-      sale_price: Number(salePrice) || 0,
+      categoryId: chosenCat ? chosenCat.id : null,
+      categoriesMigrationMissing,
+      salePrice: Number(salePrice) || 0,
+      ...(canViewCost ? { costPrice: Number(costPrice) || 0 } : {}),
       unit: unit.trim() || 'шт',
-      updated_at: new Date().toISOString(),
-    };
-    if (!categoriesMigrationMissing) {
-      payload.category_id = chosenCat ? chosenCat.id : null;
-    }
-    if (canViewCost) {
-      payload.cost_price = Number(costPrice) || 0;
-    }
+    });
 
-    if (editingId) {
-      const { data, error } = await supabase
-        .from('products')
-        .update(payload)
-        .eq('id', editingId)
-        .select()
-        .single();
-      if (!error && data) {
+    if (res.ok && res.data) {
+      if (editingId) {
         setProducts(
           products.map((p) =>
-            p.id === editingId ? (data as ProductRecord) : p
+            p.id === editingId ? (res.data as ProductRecord) : p
           )
         );
-      }
-    } else {
-      const { data, error } = await supabase
-        .from('products')
-        .insert(payload)
-        .select()
-        .single();
-      if (!error && data) {
-        setProducts([data as ProductRecord, ...products]);
+      } else {
+        setProducts([res.data as ProductRecord, ...products]);
       }
     }
 
@@ -281,9 +274,12 @@ export default function ProductsClient({
   }
 
   async function handleDelete(id: string) {
-    const supabase = createClient();
-    const { error } = await supabase.from('products').delete().eq('id', id);
-    if (!error) {
+    const res = await postProductsApi({
+      action: 'delete_product',
+      orgId: org.id,
+      id,
+    });
+    if (res.ok) {
       setProducts(products.filter((p) => p.id !== id));
       if (dossierProduct?.id === id) setDossierProduct(null);
       router.refresh();
@@ -292,32 +288,29 @@ export default function ProductsClient({
 
   async function handleSeedCategories() {
     setSavingCat(true);
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from('product_categories')
-      .insert(
-        DEFAULT_CATEGORY_PRESETS.map((c, idx) => ({
-          org_id: org.id,
-          name: c.name,
-          branding_mode: c.branding_mode,
-          position: categories.length + idx,
-        }))
-      )
-      .select();
+    const res = await postProductsApi({
+      action: 'seed_categories',
+      orgId: org.id,
+      categories: DEFAULT_CATEGORY_PRESETS.map((c, idx) => ({
+        name: c.name,
+        branding_mode: c.branding_mode,
+        position: categories.length + idx,
+      })),
+    });
     setSavingCat(false);
-    if (!error && data) {
-      setCategories([...categories, ...(data as ProductCategoryRecord[])]);
+    if (res.ok && Array.isArray(res.data)) {
+      setCategories([...categories, ...(res.data as ProductCategoryRecord[])]);
       router.refresh();
     }
   }
 
   async function handleDeleteCategory(id: string) {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from('product_categories')
-      .delete()
-      .eq('id', id);
-    if (!error) {
+    const res = await postProductsApi({
+      action: 'delete_category',
+      orgId: org.id,
+      id,
+    });
+    if (res.ok) {
       setCategories(categories.filter((c) => c.id !== id));
       if (selectedFolder === id) setSelectedFolder('all');
       setCatModalOpen(false);
@@ -329,21 +322,17 @@ export default function ProductsClient({
     e.preventDefault();
     if (!zoneName.trim()) return;
     setSavingZone(true);
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from('print_zones')
-      .insert({
-        org_id: org.id,
-        name: zoneName.trim(),
-        default_width_cm: Math.max(1, Number(zoneW) || 10),
-        default_height_cm: Math.max(1, Number(zoneH) || 10),
-        position: printZones.length,
-      })
-      .select()
-      .single();
+    const res = await postProductsApi({
+      action: 'create_print_zone',
+      orgId: org.id,
+      name: zoneName.trim(),
+      defaultWidthCm: Math.max(1, Number(zoneW) || 10),
+      defaultHeightCm: Math.max(1, Number(zoneH) || 10),
+      position: printZones.length,
+    });
     setSavingZone(false);
-    if (!error && data) {
-      setPrintZones([...printZones, data as PrintZoneRecord]);
+    if (res.ok && res.data) {
+      setPrintZones([...printZones, res.data as PrintZoneRecord]);
       setZoneName('');
       router.refresh();
     }
@@ -351,30 +340,30 @@ export default function ProductsClient({
 
   async function handleSeedZones() {
     setSavingZone(true);
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from('print_zones')
-      .insert(
-        DEFAULT_ZONE_PRESETS.map((z, idx) => ({
-          org_id: org.id,
-          name: z.name,
-          default_width_cm: z.default_width_cm,
-          default_height_cm: z.default_height_cm,
-          position: printZones.length + idx,
-        }))
-      )
-      .select();
+    const res = await postProductsApi({
+      action: 'seed_print_zones',
+      orgId: org.id,
+      zones: DEFAULT_ZONE_PRESETS.map((z, idx) => ({
+        name: z.name,
+        default_width_cm: z.default_width_cm,
+        default_height_cm: z.default_height_cm,
+        position: printZones.length + idx,
+      })),
+    });
     setSavingZone(false);
-    if (!error && data) {
-      setPrintZones([...printZones, ...(data as PrintZoneRecord[])]);
+    if (res.ok && Array.isArray(res.data)) {
+      setPrintZones([...printZones, ...(res.data as PrintZoneRecord[])]);
       router.refresh();
     }
   }
 
   async function handleDeletePrintZone(id: string) {
-    const supabase = createClient();
-    const { error } = await supabase.from('print_zones').delete().eq('id', id);
-    if (!error) {
+    const res = await postProductsApi({
+      action: 'delete_print_zone',
+      orgId: org.id,
+      id,
+    });
+    if (res.ok) {
       setPrintZones(printZones.filter((z) => z.id !== id));
       router.refresh();
     }
@@ -384,21 +373,17 @@ export default function ProductsClient({
     e.preventDefault();
     if (!optName.trim()) return;
     setSavingOpt(true);
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from('print_options')
-      .insert({
-        org_id: org.id,
-        name: optName.trim(),
-        price: Number(optPrice) || 0,
-        cost_price: canViewCost ? Number(optCost) || 0 : 0,
-        position: printOptions.length,
-      })
-      .select()
-      .single();
+    const res = await postProductsApi({
+      action: 'create_print_option',
+      orgId: org.id,
+      name: optName.trim(),
+      price: Number(optPrice) || 0,
+      costPrice: canViewCost ? Number(optCost) || 0 : 0,
+      position: printOptions.length,
+    });
     setSavingOpt(false);
-    if (!error && data) {
-      setPrintOptions([...printOptions, data as PrintOptionRecord]);
+    if (res.ok && res.data) {
+      setPrintOptions([...printOptions, res.data as PrintOptionRecord]);
       setOptName('');
       router.refresh();
     }
@@ -406,30 +391,30 @@ export default function ProductsClient({
 
   async function handleSeedPresets() {
     setSavingOpt(true);
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from('print_options')
-      .insert(
-        DEFAULT_PRINT_PRESETS.map((p, idx) => ({
-          org_id: org.id,
-          name: p.name,
-          price: p.price,
-          cost_price: p.cost_price,
-          position: printOptions.length + idx,
-        }))
-      )
-      .select();
+    const res = await postProductsApi({
+      action: 'seed_print_options',
+      orgId: org.id,
+      options: DEFAULT_PRINT_PRESETS.map((p, idx) => ({
+        name: p.name,
+        price: p.price,
+        cost_price: p.cost_price,
+        position: printOptions.length + idx,
+      })),
+    });
     setSavingOpt(false);
-    if (!error && data) {
-      setPrintOptions([...printOptions, ...(data as PrintOptionRecord[])]);
+    if (res.ok && Array.isArray(res.data)) {
+      setPrintOptions([...printOptions, ...(res.data as PrintOptionRecord[])]);
       router.refresh();
     }
   }
 
   async function handleDeletePrintOption(id: string) {
-    const supabase = createClient();
-    const { error } = await supabase.from('print_options').delete().eq('id', id);
-    if (!error) {
+    const res = await postProductsApi({
+      action: 'delete_print_option',
+      orgId: org.id,
+      id,
+    });
+    if (res.ok) {
       setPrintOptions(printOptions.filter((o) => o.id !== id));
       router.refresh();
     }
@@ -439,13 +424,13 @@ export default function ProductsClient({
     e.preventDefault();
     setSavingDtf(true);
     setDtfSavedMsg(false);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from('organizations')
-      .update({ dtf_settings: dtfSettings })
-      .eq('id', org.id);
+    const res = await postProductsApi({
+      action: 'save_dtf_settings',
+      orgId: org.id,
+      dtfSettings,
+    });
     setSavingDtf(false);
-    if (!error) {
+    if (res.ok) {
       setDtfSavedMsg(true);
       setTimeout(() => setDtfSavedMsg(false), 2500);
       router.refresh();

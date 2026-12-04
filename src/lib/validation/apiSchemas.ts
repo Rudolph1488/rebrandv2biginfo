@@ -329,6 +329,131 @@ export const orderDeleteSchema = z.object({
   orgId: uuidStr,
 });
 
+const brandingModeSchema = z.enum(['apparel', 'sublimation', 'none']);
+
+export const productsMutationSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('save_product'),
+    orgId: uuidStr,
+    id: uuidStr.optional(),
+    name: z.string().trim().min(1, 'Вкажіть назву товару').max(200),
+    sku: z.string().trim().max(100).nullable().optional(),
+    category: z.string().trim().max(120).nullable().optional(),
+    categoryId: uuidStr.nullable().optional(),
+    categoriesMigrationMissing: z.boolean().optional(),
+    salePrice: z.coerce.number().min(0, 'Ціна не може бути відʼємною'),
+    costPrice: z.coerce.number().min(0).optional(),
+    unit: z.string().trim().min(1).max(30).default('шт'),
+  }),
+  z.object({
+    action: z.literal('delete_product'),
+    orgId: uuidStr,
+    id: uuidStr,
+  }),
+  z.object({
+    action: z.literal('save_category'),
+    orgId: uuidStr,
+    id: uuidStr.optional(),
+    name: z.string().trim().min(1, 'Вкажіть назву категорії').max(120),
+    brandingMode: brandingModeSchema,
+    position: z.coerce.number().int().min(0).optional(),
+  }),
+  z.object({
+    action: z.literal('seed_categories'),
+    orgId: uuidStr,
+    categories: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(120),
+          branding_mode: brandingModeSchema,
+          position: z.coerce.number().int().min(0),
+        })
+      )
+      .min(1)
+      .max(50),
+  }),
+  z.object({
+    action: z.literal('delete_category'),
+    orgId: uuidStr,
+    id: uuidStr,
+  }),
+  z.object({
+    action: z.literal('create_print_zone'),
+    orgId: uuidStr,
+    name: z.string().trim().min(1, 'Вкажіть назву зони').max(120),
+    defaultWidthCm: z.coerce.number().min(1).max(500),
+    defaultHeightCm: z.coerce.number().min(1).max(500),
+    position: z.coerce.number().int().min(0),
+  }),
+  z.object({
+    action: z.literal('seed_print_zones'),
+    orgId: uuidStr,
+    zones: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(120),
+          default_width_cm: z.coerce.number().min(1).max(500),
+          default_height_cm: z.coerce.number().min(1).max(500),
+          position: z.coerce.number().int().min(0),
+        })
+      )
+      .min(1)
+      .max(50),
+  }),
+  z.object({
+    action: z.literal('delete_print_zone'),
+    orgId: uuidStr,
+    id: uuidStr,
+  }),
+  z.object({
+    action: z.literal('create_print_option'),
+    orgId: uuidStr,
+    name: z.string().trim().min(1, 'Вкажіть назву опції').max(120),
+    price: z.coerce.number().min(0),
+    costPrice: z.coerce.number().min(0).optional(),
+    position: z.coerce.number().int().min(0),
+  }),
+  z.object({
+    action: z.literal('seed_print_options'),
+    orgId: uuidStr,
+    options: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(120),
+          price: z.coerce.number().min(0),
+          cost_price: z.coerce.number().min(0),
+          position: z.coerce.number().int().min(0),
+        })
+      )
+      .min(1)
+      .max(50),
+  }),
+  z.object({
+    action: z.literal('delete_print_option'),
+    orgId: uuidStr,
+    id: uuidStr,
+  }),
+  z.object({
+    action: z.literal('save_dtf_settings'),
+    orgId: uuidStr,
+    dtfSettings: z.object({
+      roll_width_cm: z.coerce.number().min(1).max(500),
+      margin_cm: z.coerce.number().min(0).max(50),
+      price_per_linear_m: z.coerce.number().min(0),
+      cost_per_linear_m: z.coerce.number().min(0),
+      press_fee_per_print: z.coerce.number().min(0),
+    }),
+  }),
+]);
+
+export const taskMutationSchema = z.object({
+  orgId: uuidStr,
+  kind: z.enum(['client', 'lead']),
+  id: uuidStr,
+  action: z.enum(['complete', 'snooze']),
+  nextIso: z.string().datetime().optional(),
+});
+
 export async function parseJsonBody<T>(
   request: Request,
   schema: z.ZodType<T>

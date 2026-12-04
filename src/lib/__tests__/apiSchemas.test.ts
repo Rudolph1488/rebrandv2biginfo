@@ -12,10 +12,12 @@ import {
   parseJsonBody,
   placesSearchSchema,
   productionStatusSchema,
+  productsMutationSchema,
   pushSubscribeSchema,
   pushTestSchema,
   settingsStatusesSchema,
   superadminCreateOrgSchema,
+  taskMutationSchema,
   warehouseMovementSchema,
   warehouseSupplySchema,
 } from '../validation/apiSchemas';
@@ -232,6 +234,60 @@ describe('apiSchemas', () => {
 
     expect(
       orderDeleteSchema.safeParse({ orgId: VALID_UUID }).success
+    ).toBe(true);
+  });
+
+  it('validates productsMutationSchema and taskMutationSchema', () => {
+    expect(
+      productsMutationSchema.safeParse({
+        action: 'save_product',
+        orgId: VALID_UUID,
+        name: 'Худі оверсайз',
+        salePrice: 1200,
+        unit: 'шт',
+      }).success
+    ).toBe(true);
+
+    expect(
+      productsMutationSchema.safeParse({
+        action: 'save_category',
+        orgId: VALID_UUID,
+        name: 'Одяг',
+        brandingMode: 'apparel',
+      }).success
+    ).toBe(true);
+
+    expect(
+      productsMutationSchema.safeParse({
+        action: 'save_dtf_settings',
+        orgId: VALID_UUID,
+        dtfSettings: {
+          roll_width_cm: 58,
+          margin_cm: 1,
+          price_per_linear_m: 450,
+          cost_per_linear_m: 220,
+          press_fee_per_print: 25,
+        },
+      }).success
+    ).toBe(true);
+
+    expect(
+      taskMutationSchema.safeParse({
+        orgId: VALID_UUID,
+        kind: 'client',
+        id: VALID_UUID,
+        action: 'complete',
+      }).success
+    ).toBe(true);
+
+    expect(
+      taskMutationSchema.safeParse({
+        orgId: VALID_UUID,
+        kind: 'lead',
+        id: VALID_UUID,
+        action: 'snooze',
+        nextIso: '2026-12-20T10:00:00.000Z',
+      }).success
     ).toBe(true);
   });
 });

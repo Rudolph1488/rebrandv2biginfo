@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import type { BrandingMode, ProductCategoryRecord } from '@/types/crm';
 import { Loader2, X } from 'lucide-react';
 
@@ -57,34 +56,23 @@ export function CategoryModal({
     e.preventDefault();
     if (!name.trim()) return;
     setSaving(true);
-    const supabase = createClient();
 
-    if (category) {
-      const { data, error } = await supabase
-        .from('product_categories')
-        .update({ name: name.trim(), branding_mode: mode })
-        .eq('id', category.id)
-        .select()
-        .single();
-      setSaving(false);
-      if (!error && data) {
-        onSaved(data as ProductCategoryRecord, true);
-      }
-    } else {
-      const { data, error } = await supabase
-        .from('product_categories')
-        .insert({
-          org_id: orgId,
-          name: name.trim(),
-          branding_mode: mode,
-          position: nextPosition,
-        })
-        .select()
-        .single();
-      setSaving(false);
-      if (!error && data) {
-        onSaved(data as ProductCategoryRecord, false);
-      }
+    const res = await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save_category',
+        orgId,
+        ...(category ? { id: category.id } : { position: nextPosition }),
+        name: name.trim(),
+        brandingMode: mode,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setSaving(false);
+
+    if (res.ok && json.data) {
+      onSaved(json.data as ProductCategoryRecord, Boolean(category));
     }
   }
 
