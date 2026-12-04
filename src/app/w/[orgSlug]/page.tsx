@@ -124,8 +124,33 @@ export default async function WorkspaceDashboardPage({
     (s) =>
       Number(s.quantity) <= Number(s.min_quantity) && Number(s.min_quantity) > 0
   );
+
+  const finalStatusIds = statuses
+    .filter(
+      (s) =>
+        Boolean(s.is_final) ||
+        /отриман|виконан|скасов|завершен/i.test(s.name)
+    )
+    .map((s) => s.id);
+  const finalStatusSet = new Set(finalStatusIds);
+
+  let activeOrdersQuery = supabase
+    .from('orders')
+    .select('id', { count: 'exact', head: true })
+    .eq('org_id', org.id);
+  if (finalStatusIds.length > 0) {
+    activeOrdersQuery = activeOrdersQuery.not(
+      'status_id',
+      'in',
+      `(${finalStatusIds.join(',')})`
+    );
+  }
+  const { count: activeOrdersCount } = await activeOrdersQuery;
+
   const readyForPackingCount = orders.filter(
-    (o) => o.production_status === 'done'
+    (o) =>
+      o.production_status === 'done' &&
+      (!o.status_id || !finalStatusSet.has(o.status_id))
   ).length;
 
   return (
@@ -189,7 +214,7 @@ export default async function WorkspaceDashboardPage({
             </div>
             <div className="mt-4">
               <p className="font-mono text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                {orders.length}
+                {activeOrdersCount ?? 0}
               </p>
               <p className="mt-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Замовлень в роботі
