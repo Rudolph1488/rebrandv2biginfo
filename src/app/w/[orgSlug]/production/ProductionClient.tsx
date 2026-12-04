@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { extractMockupUrls } from '@/lib/mockups';
+import { LiveDuration } from '@/components/LiveDuration';
 import type { OrderStatus, Organization } from '@/types/crm';
 import {
   ArrowRight,
@@ -49,14 +50,6 @@ export interface ProductionOrderRow {
   }>;
 }
 
-function formatDuration(totalSeconds: number): string {
-  const sec = Math.max(0, Math.floor(totalSeconds));
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
 function formatUaDate(dateStr: string): string {
   const [y, m, d] = dateStr.split('-');
   return y && m && d ? `${d}.${m}.${y}` : dateStr;
@@ -89,23 +82,11 @@ export default function ProductionClient({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [failedPreviewUrls, setFailedPreviewUrls] = useState<Record<string, boolean>>({});
-  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const selectedOrder = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) || null,
     [orders, selectedOrderId]
   );
-
-  const hasRunningTimer = useMemo(
-    () => orders.some((o) => Boolean(o.production_timer_started_at)),
-    [orders]
-  );
-
-  useEffect(() => {
-    if (!hasRunningTimer) return;
-    const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [hasRunningTimer]);
 
   const statusMap = useMemo(() => {
     const map = new Map<string, OrderStatus>();
@@ -558,34 +539,21 @@ export default function ProductionClient({
                     )}
 
                     {(o.production_status !== 'pending' ||
-                      (o.production_elapsed_seconds || 0) > 0) && (() => {
-                      const baseSec = Number(o.production_elapsed_seconds) || 0;
-                      const liveDelta = o.production_timer_started_at
-                        ? Math.max(
-                            0,
-                            Math.floor(
-                              (nowMs -
-                                new Date(
-                                  o.production_timer_started_at
-                                ).getTime()) /
-                                1000
-                            )
-                          )
-                        : 0;
-                      const totalSec = baseSec + liveDelta;
-                      return (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                            o.production_timer_started_at
-                              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
-                              : 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300'
-                          }`}
-                        >
-                          <Timer className="h-3 w-3" />
-                          {formatDuration(totalSec)}
-                        </span>
-                      );
-                    })()}
+                      (o.production_elapsed_seconds || 0) > 0) && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                          o.production_timer_started_at
+                            ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+                            : 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300'
+                        }`}
+                      >
+                        <Timer className="h-3 w-3" />
+                        <LiveDuration
+                          baseSeconds={Number(o.production_elapsed_seconds) || 0}
+                          startedAt={o.production_timer_started_at}
+                        />
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -632,17 +600,6 @@ export default function ProductionClient({
           ? profileMap[selectedOrder.production_accepted_by] || 'Виробник'
           : null;
         const baseSec = Number(selectedOrder.production_elapsed_seconds) || 0;
-        const liveDelta = selectedOrder.production_timer_started_at
-          ? Math.max(
-              0,
-              Math.floor(
-                (nowMs -
-                  new Date(selectedOrder.production_timer_started_at).getTime()) /
-                  1000
-              )
-            )
-          : 0;
-        const totalSec = baseSec + liveDelta;
 
         return (
           <div
@@ -771,7 +728,10 @@ export default function ProductionClient({
                       }`}
                     >
                       <Timer className="h-3.5 w-3.5" />
-                      {formatDuration(totalSec)}
+                      <LiveDuration
+                        baseSeconds={baseSec}
+                        startedAt={selectedOrder.production_timer_started_at}
+                      />
                     </span>
                   )}
                 </div>

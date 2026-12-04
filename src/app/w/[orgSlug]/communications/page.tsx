@@ -34,13 +34,17 @@ export default async function CommunicationsPage({
     isAdmin
       ? supabase
         .from('call_leads')
-        .select('*')
+        .select(
+          'id, org_id, campaign_id, category, company_name, contact_person, phone, phone_normalized, address, city, website, google_place_id, rating, reviews_count, status, rejection_reason, notes, assigned_to, next_call_at, last_called_at, last_called_by, attempts_count, converted_client_id, created_at'
+        )
         .eq('org_id', org.id)
         .order('created_at', { ascending: false })
         .limit(500)
       : supabase
         .from('call_leads')
-        .select('*')
+        .select(
+          'id, org_id, campaign_id, category, company_name, contact_person, phone, phone_normalized, address, city, website, google_place_id, rating, reviews_count, status, rejection_reason, notes, assigned_to, next_call_at, last_called_at, last_called_by, attempts_count, converted_client_id, created_at'
+        )
         .eq('org_id', org.id)
         .eq('assigned_to', user.id)
         .order('created_at', { ascending: false })

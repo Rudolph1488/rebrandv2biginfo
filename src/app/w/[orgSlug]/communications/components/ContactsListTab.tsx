@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Clock, Copy, FileText, Search, Tag } from 'lucide-react';
 import { ScriptRenderer } from './ScriptRenderer';
@@ -44,10 +45,15 @@ export function ContactsListTab({
   memberNameMap,
   onSelectLeadForDialer,
 }: ContactsListTabProps) {
+  const [visibleLimit, setVisibleLimit] = useState(50);
+
   const resolveLeadCategory = (lead: CallLeadRow) =>
     lead.category?.trim() ||
     campaignMap.get(lead.campaign_id)?.category?.trim() ||
     '';
+
+  const visibleLeads = filteredListLeads.slice(0, visibleLimit);
+  const remainingCount = Math.max(0, filteredListLeads.length - visibleLeads.length);
 
   return (
     <div className="space-y-4">
@@ -198,12 +204,12 @@ export function ContactsListTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-900/[0.05] dark:divide-white/10">
-                {filteredListLeads.map((l) => {
+                {visibleLeads.map((l) => {
                   const cat = resolveLeadCategory(l);
                   return (
                     <tr
                       key={l.id}
-                      className="transition hover:bg-white/60 dark:hover:bg-white/[0.04]"
+                      className="list-row-auto transition hover:bg-white/60 dark:hover:bg-white/[0.04]"
                     >
                       <td className="px-4 py-3">
                         <p className="font-bold text-slate-900 dark:text-white">
@@ -266,6 +272,20 @@ export function ContactsListTab({
                 })}
               </tbody>
             </table>
+            {remainingCount > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.06] bg-white/40 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/[0.02]">
+                <span className="text-slate-500 dark:text-slate-400">
+                  Показано {visibleLeads.length} з {filteredListLeads.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((prev) => prev + 50)}
+                  className="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white transition hover:brightness-110 dark:bg-white/15"
+                >
+                  Показати ще {Math.min(50, remainingCount)}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -26,6 +26,19 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+.list-row-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+
 /* Diia / iOS iridescent aurora gradient canvas */
 .bg-dot-grid {
   position: relative;
