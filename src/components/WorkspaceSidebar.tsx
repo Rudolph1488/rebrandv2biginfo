@@ -28,6 +28,7 @@ import {
   Factory,
   PackageCheck,
   PhoneCall,
+  Calculator,
 } from 'lucide-react';
 
 interface Props {
@@ -75,6 +76,12 @@ export default function WorkspaceSidebar({
           label: 'Замовлення',
           href: `${base}/orders`,
           icon: ShoppingCart,
+          visible: isAdmin || permissions.orders,
+        },
+        {
+          label: 'Калькулятор',
+          href: `${base}/calculator`,
+          icon: Calculator,
           visible: isAdmin || permissions.orders,
         },
         {

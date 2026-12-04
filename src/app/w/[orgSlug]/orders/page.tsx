@@ -27,6 +27,11 @@ export default async function OrdersPage({
     page?: string;
     q?: string;
     view?: string;
+    name?: string;
+    qty?: string;
+    price?: string;
+    cost?: string;
+    notes?: string;
   }>;
 }) {
   const { orgSlug } = await params;
@@ -36,6 +41,11 @@ export default async function OrdersPage({
     page = '1',
     q = '',
     view = 'kanban',
+    name: prefillName,
+    qty: prefillQty,
+    price: prefillPrice,
+    cost: prefillCost,
+    notes: prefillNotes,
   } = await searchParams;
   const { org, isAdmin, permissions } = await requireOrgAccess(orgSlug);
 
@@ -181,6 +191,17 @@ export default async function OrdersPage({
       canViewCost={canViewCost}
       openNew={openNew === '1'}
       prefillClientId={prefillClientId || ''}
+      prefillItem={
+        prefillName
+          ? {
+              name: prefillName,
+              qty: Math.max(1, Number(prefillQty) || 1),
+              price: Number(prefillPrice) || 0,
+              cost: Number(prefillCost) || 0,
+              notes: prefillNotes || '',
+            }
+          : undefined
+      }
     />
   );
 }

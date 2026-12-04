@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { compressMockupToWebp } from '@/lib/compressImage';
@@ -41,15 +42,6 @@ interface DtfZoneItem {
   widthCm: number;
   heightCm: number;
 }
-
-const FALLBACK_PRINT_ZONES = [
-  'Серце',
-  'Груди',
-  'Спина А4',
-  'Спина А3',
-  'Плече / Рукав',
-  'Капюшон',
-];
 
 interface DraftItem {
   productId: string;
@@ -113,6 +105,7 @@ export default function OrdersClient({
   canViewCost,
   openNew = false,
   prefillClientId = '',
+  prefillItem,
 }: {
   org: Organization;
   statuses: OrderStatus[];
@@ -132,6 +125,13 @@ export default function OrdersClient({
   canViewCost: boolean;
   openNew?: boolean;
   prefillClientId?: string;
+  prefillItem?: {
+    name?: string;
+    qty?: number;
+    price?: number;
+    cost?: number;
+    notes?: string;
+  };
 }) {
   const router = useRouter();
   const [localOrders, setOrders] = useState<OrderRecord[]>(initialOrders);
@@ -251,10 +251,22 @@ export default function OrdersClient({
     prefilledClient?.np_warehouse_name || ''
   );
   const [ttn, setTtn] = useState('');
-  const [notes, setNotes] = useState('');
-  const [items, setItems] = useState<DraftItem[]>([
-    emptyDraftItem(printZones[0]),
-  ]);
+  const [notes, setNotes] = useState(prefillItem?.notes || '');
+  const [items, setItems] = useState<DraftItem[]>(() =>
+    prefillItem?.name
+      ? [
+          {
+            ...emptyDraftItem(printZones[0]),
+            name: prefillItem.name,
+            qty: Math.max(1, prefillItem.qty || 1),
+            unitPrice: prefillItem.price ?? 0,
+            basePrice: prefillItem.price ?? 0,
+            unitCost: prefillItem.cost ?? 0,
+            baseCost: prefillItem.cost ?? 0,
+          },
+        ]
+      : [emptyDraftItem(printZones[0])]
+  );
   const [uploadingMockupIdx, setUploadingMockupIdx] = useState<number | null>(
     null
   );
@@ -428,36 +440,6 @@ export default function OrdersClient({
     return cat ? cat.branding_mode : 'none';
   }
 
-  function handleAddDtfZone(idx: number) {
-    const next = [...items];
-    const curr = next[idx];
-    const matchedZone = curr.draftZoneId
-      ? printZones.find((z) => z.id === curr.draftZoneId)
-      : printZones[0];
-    const zone: DtfZoneItem = {
-      printZoneId: matchedZone?.id || null,
-      zone: matchedZone?.name || curr.draftZone || 'Серце',
-      widthCm: Math.max(1, Number(curr.draftW) || 10),
-      heightCm: Math.max(1, Number(curr.draftH) || 10),
-    };
-    next[idx] = recalcItemWithOptions(curr, curr.selectedOptionIds, [
-      ...curr.dtfZones,
-      zone,
-    ]);
-    setItems(next);
-  }
-
-  function handleRemoveDtfZone(idx: number, zIdx: number) {
-    const next = [...items];
-    const curr = next[idx];
-    next[idx] = recalcItemWithOptions(
-      curr,
-      curr.selectedOptionIds,
-      curr.dtfZones.filter((_, i) => i !== zIdx)
-    );
-    setItems(next);
-  }
-
   function handleProductPick(idx: number, prod: ProductRecord) {
     const next = [...items];
     const basePrice = Number(prod.sale_price) || 0;
@@ -480,31 +462,6 @@ export default function OrdersClient({
     );
     setItems(next);
     setActiveItemIdx(null);
-  }
-
-  function handleApparelMethodChange(
-    idx: number,
-    method: 'dtf' | 'embroidery'
-  ) {
-    const next = [...items];
-    const curr = next[idx];
-    next[idx] = recalcItemWithOptions(
-      { ...curr, apparelMethod: method },
-      curr.selectedOptionIds,
-      curr.dtfZones
-    );
-    setItems(next);
-  }
-
-  function togglePrintOption(idx: number, optId: string) {
-    const next = [...items];
-    const curr = next[idx];
-    const exists = curr.selectedOptionIds.includes(optId);
-    const updatedIds = exists
-      ? curr.selectedOptionIds.filter((id) => id !== optId)
-      : [...curr.selectedOptionIds, optId];
-    next[idx] = recalcItemWithOptions(curr, updatedIds);
-    setItems(next);
   }
 
   async function handleMockupUpload(idx: number, file: File) {
@@ -1618,15 +1575,23 @@ export default function OrdersClient({
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Позиції замовлення
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setItems([...items, emptyDraftItem(printZones[0])])
-                    }
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Додати позицію
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href={`/w/${org.slug}/calculator`}
+                      className="text-xs font-semibold text-slate-500 hover:text-indigo-600 hover:underline dark:text-slate-400 dark:hover:text-indigo-400"
+                    >
+                      Калькулятор →
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setItems([...items, emptyDraftItem(printZones[0])])
+                      }
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Додати позицію
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-2.5">
@@ -1779,247 +1744,8 @@ export default function OrdersClient({
                         <Trash2 className="h-4 w-4" />
                       </button>
 
-                      {/* Print / Branding Constructor + Compressed Mockup */}
-                      <div className="col-span-12 space-y-2 pt-1">
-                        {item.brandingMode === 'apparel' && (
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/10">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleApparelMethodChange(idx, 'dtf')
-                                }
-                                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${item.apparelMethod === 'dtf'
-                                  ? 'bg-indigo-600 text-white shadow-2xs'
-                                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                                  }`}
-                              >
-                                DTF-друк (рулон)
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleApparelMethodChange(idx, 'embroidery')
-                                }
-                                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${item.apparelMethod === 'embroidery'
-                                  ? 'bg-indigo-600 text-white shadow-2xs'
-                                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                                  }`}
-                              >
-                                Вишивка
-                              </button>
-                            </div>
-                            <span className="text-[10px] font-medium text-slate-400">
-                              Категорія: Одяг
-                            </span>
-                          </div>
-                        )}
-
-                        {item.brandingMode === 'sublimation' && (
-                          <div className="flex items-center justify-between rounded-xl border border-amber-200/80 bg-amber-50/50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
-                            <span className="font-semibold">
-                              Сублімація • Без зон — прикріпіть візуалку/макет
-                            </span>
-                            <span className="text-[10px] opacity-80">
-                              Ціна та собів. з номенклатури
-                            </span>
-                          </div>
-                        )}
-
-                        {item.brandingMode === 'none' && (
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] text-slate-400">
-                              Звичайна позиція (або оберіть товар з категорії)
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = [...items];
-                                next[idx] = {
-                                  ...item,
-                                  brandingMode: 'apparel',
-                                };
-                                setItems(next);
-                              }}
-                              className="text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-                            >
-                              + Увімкнути DTF / Вишивку
-                            </button>
-                          </div>
-                        )}
-
-                        {/* DTF Roll Calculator Zone Builder (only for apparel + dtf) */}
-                        {item.brandingMode === 'apparel' &&
-                          item.apparelMethod === 'dtf' && (
-                            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-indigo-200/70 bg-indigo-50/40 p-2 dark:border-indigo-500/20 dark:bg-indigo-500/5">
-                              {printZones.length > 0 ? (
-                                <select
-                                  value={item.draftZoneId || printZones[0].id}
-                                  onChange={(e) => {
-                                    const chosen = printZones.find(
-                                      (z) => z.id === e.target.value
-                                    );
-                                    const next = [...items];
-                                    next[idx] = {
-                                      ...item,
-                                      draftZoneId: chosen?.id || '',
-                                      draftZone: chosen?.name || item.draftZone,
-                                      draftW: chosen
-                                        ? Number(chosen.default_width_cm)
-                                        : item.draftW,
-                                      draftH: chosen
-                                        ? Number(chosen.default_height_cm)
-                                        : item.draftH,
-                                    };
-                                    setItems(next);
-                                  }}
-                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium dark:border-white/10 dark:bg-[#131722] dark:text-white"
-                                >
-                                  {printZones.map((z) => (
-                                    <option key={z.id} value={z.id}>
-                                      {z.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : (
-                                <select
-                                  value={item.draftZone}
-                                  onChange={(e) => {
-                                    const next = [...items];
-                                    next[idx] = {
-                                      ...item,
-                                      draftZone: e.target.value,
-                                    };
-                                    setItems(next);
-                                  }}
-                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium dark:border-white/10 dark:bg-[#131722] dark:text-white"
-                                >
-                                  {FALLBACK_PRINT_ZONES.map((z) => (
-                                    <option key={z} value={z}>
-                                      {z}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                              <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                                <input
-                                  type="number"
-                                  min="1"
-                                  value={item.draftW}
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    const next = [...items];
-                                    next[idx] = {
-                                      ...item,
-                                      draftW: raw === '' ? '' : Number(raw),
-                                    };
-                                    setItems(next);
-                                  }}
-                                  onBlur={() => {
-                                    if (item.draftW === '') {
-                                      const next = [...items];
-                                      next[idx] = { ...item, draftW: 10 };
-                                      setItems(next);
-                                    }
-                                  }}
-                                  className="w-12 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-center text-[11px] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                                  title="Ширина (см)"
-                                />
-                                <span>×</span>
-                                <input
-                                  type="number"
-                                  min="1"
-                                  value={item.draftH}
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    const next = [...items];
-                                    next[idx] = {
-                                      ...item,
-                                      draftH: raw === '' ? '' : Number(raw),
-                                    };
-                                    setItems(next);
-                                  }}
-                                  onBlur={() => {
-                                    if (item.draftH === '') {
-                                      const next = [...items];
-                                      next[idx] = { ...item, draftH: 10 };
-                                      setItems(next);
-                                    }
-                                  }}
-                                  className="w-12 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-center text-[11px] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                                  title="Висота (см)"
-                                />
-                                <span>см</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleAddDtfZone(idx)}
-                                className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700"
-                              >
-                                + Зона DTF
-                              </button>
-
-                              {item.dtfZones.map((z, zIdx) => {
-                                const calc = calculateDtfNesting({
-                                  widthCm: z.widthCm,
-                                  heightCm: z.heightCm,
-                                  qty: Number(item.qty) || 1,
-                                  settings: org.dtf_settings,
-                                });
-                                return (
-                                  <span
-                                    key={zIdx}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700 shadow-2xs dark:bg-[#131722] dark:text-indigo-300"
-                                  >
-                                    {z.zone} ({z.widthCm}×{z.heightCm}см •{' '}
-                                    {calc.meters}м
-                                    {canViewCost
-                                      ? ` • собів. +${calc.costPerUnit.toFixed(1)}${currencySymbol}`
-                                      : ''}
-                                    )
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleRemoveDtfZone(idx, zIdx)
-                                      }
-                                      className="text-slate-400 hover:text-red-500"
-                                    >
-                                      <X className="h-3 w-3" />
-                                    </button>
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                        {/* Fixed Print / Embroidery Options (for apparel) */}
-                        {item.brandingMode === 'apparel' &&
-                          printOptions.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {printOptions.map((opt) => {
-                                const active = item.selectedOptionIds.includes(
-                                  opt.id
-                                );
-                                return (
-                                  <button
-                                    key={opt.id}
-                                    type="button"
-                                    onClick={() =>
-                                      togglePrintOption(idx, opt.id)
-                                    }
-                                    className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${active
-                                      ? 'border-indigo-600 bg-indigo-600 text-white'
-                                      : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
-                                      }`}
-                                  >
-                                    {opt.name} (+{Number(opt.price).toFixed(0)}
-                                    {currencySymbol})
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-
+                      {/* Mockup link & upload */}
+                      <div className="col-span-12 pt-1">
                         <div className="grid grid-cols-12 gap-1.5">
                           <input
                             value={item.mockupUrl}
@@ -2050,214 +1776,6 @@ export default function OrdersClient({
                             />
                           </label>
                         </div>
-
-                        {canViewCost &&
-                          (item.dtfZones.length > 0 ||
-                            item.selectedOptionIds.length > 0 ||
-                            item.unitCost > 0) && (() => {
-                              const qty = Number(item.qty) || 1;
-                              const unitPrice = Number(item.unitPrice) || 0;
-                              const itemRevenue = unitPrice * qty;
-                              const itemCostTotal = item.unitCost * qty;
-                              const itemMargin = itemRevenue - itemCostTotal;
-                              const itemMarginPct =
-                                itemRevenue > 0
-                                  ? Math.round((itemMargin / itemRevenue) * 100)
-                                  : 0;
-                              const chosenOpts =
-                                item.brandingMode === 'apparel'
-                                  ? printOptions.filter((o) =>
-                                    item.selectedOptionIds.includes(o.id)
-                                  )
-                                  : [];
-                              const baseMargin =
-                                (item.basePrice - item.baseCost) * qty;
-
-                              return (
-                                <div className="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/90 p-2.5 text-[11px] dark:border-white/10 dark:bg-white/[0.03]">
-                                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                    <span>Деталізація (×{qty} шт)</span>
-                                    <span>Собівартість / Продаж / Маржа</span>
-                                  </div>
-
-                                  {(item.baseCost > 0 || item.basePrice > 0) && (
-                                    <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
-                                      <span className="truncate font-medium">
-                                        Заготовка: {item.name || 'Товар'}
-                                      </span>
-                                      <div className="flex items-center gap-2 font-mono">
-                                        <span>
-                                          собів. {(item.baseCost * qty).toFixed(0)}
-                                          {currencySymbol}
-                                          {qty > 1
-                                            ? ` (${item.baseCost.toFixed(0)}/шт)`
-                                            : ''}
-                                        </span>
-                                        <span className="text-slate-300 dark:text-slate-600">
-                                          •
-                                        </span>
-                                        <span>
-                                          прод. {(item.basePrice * qty).toFixed(0)}
-                                          {currencySymbol}
-                                        </span>
-                                        <span className="text-slate-300 dark:text-slate-600">
-                                          •
-                                        </span>
-                                        <span
-                                          className={
-                                            baseMargin >= 0
-                                              ? 'font-semibold text-emerald-600 dark:text-emerald-400'
-                                              : 'font-semibold text-red-600 dark:text-red-400'
-                                          }
-                                        >
-                                          {baseMargin >= 0 ? '+' : ''}
-                                          {baseMargin.toFixed(0)}
-                                          {currencySymbol}
-                                        </span>
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  {item.brandingMode === 'apparel' &&
-                                    item.apparelMethod === 'dtf' &&
-                                    item.dtfZones.map((z, zIdx) => {
-                                      const calc = calculateDtfNesting({
-                                        widthCm: z.widthCm,
-                                        heightCm: z.heightCm,
-                                        qty,
-                                        settings: org.dtf_settings,
-                                      });
-                                      const zoneCostTotal = calc.costPerUnit * qty;
-                                      const pressCostTotal =
-                                        calc.pressCostPerUnit * qty;
-                                      const zoneRecTotal =
-                                        calc.recommendedPricePerUnit * qty;
-                                      const zoneMargin =
-                                        zoneRecTotal - zoneCostTotal;
-                                      return (
-                                        <div
-                                          key={zIdx}
-                                          className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-300"
-                                        >
-                                          <span className="truncate">
-                                            <span className="font-medium text-indigo-700 dark:text-indigo-300">
-                                              DTF {z.zone}
-                                            </span>{' '}
-                                            <span className="text-slate-400">
-                                              ({z.widthCm}×{z.heightCm}см •{' '}
-                                              {calc.perRow}/ряд • {calc.meters}м)
-                                            </span>
-                                          </span>
-                                          <div className="flex flex-wrap items-center gap-1.5 font-mono">
-                                            <span>
-                                              {pressCostTotal > 0 ? (
-                                                <>
-                                                  плівка {calc.filmCostTotal.toFixed(1)}
-                                                  {currencySymbol} + прес{' '}
-                                                  {pressCostTotal.toFixed(0)}
-                                                  {currencySymbol} ={' '}
-                                                  <strong>
-                                                    {zoneCostTotal.toFixed(1)}
-                                                    {currencySymbol}
-                                                  </strong>
-                                                </>
-                                              ) : (
-                                                <>
-                                                  плівка{' '}
-                                                  <strong>
-                                                    {calc.filmCostTotal.toFixed(1)}
-                                                    {currencySymbol}
-                                                  </strong>
-                                                </>
-                                              )}
-                                              {qty > 1
-                                                ? ` (${calc.costPerUnit.toFixed(1)}/шт)`
-                                                : ''}
-                                            </span>
-                                            <span className="text-slate-300 dark:text-slate-600">
-                                              •
-                                            </span>
-                                            <span>
-                                              рек. {zoneRecTotal.toFixed(0)}
-                                              {currencySymbol}
-                                            </span>
-                                            <span className="text-slate-300 dark:text-slate-600">
-                                              •
-                                            </span>
-                                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                              +{zoneMargin.toFixed(0)}
-                                              {currencySymbol}
-                                            </span>
-                                          </div>
-                                        </div>
-                                      );
-                                    })}
-
-                                  {chosenOpts.map((opt) => {
-                                    const optCostTotal =
-                                      (Number(opt.cost_price) || 0) * qty;
-                                    const optPriceTotal =
-                                      (Number(opt.price) || 0) * qty;
-                                    const optMargin = optPriceTotal - optCostTotal;
-                                    return (
-                                      <div
-                                        key={opt.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-300"
-                                      >
-                                        <span className="truncate font-medium">
-                                          Опція: {opt.name}
-                                        </span>
-                                        <div className="flex items-center gap-2 font-mono">
-                                          <span>
-                                            собів. {optCostTotal.toFixed(0)}
-                                            {currencySymbol}
-                                          </span>
-                                          <span className="text-slate-300 dark:text-slate-600">
-                                            •
-                                          </span>
-                                          <span>
-                                            прод. {optPriceTotal.toFixed(0)}
-                                            {currencySymbol}
-                                          </span>
-                                          <span className="text-slate-300 dark:text-slate-600">
-                                            •
-                                          </span>
-                                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                            +{optMargin.toFixed(0)}
-                                            {currencySymbol}
-                                          </span>
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-
-                                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-1.5 dark:border-white/10">
-                                    <span className="font-semibold text-slate-700 dark:text-slate-200">
-                                      Підсумок позиції: собів.{' '}
-                                      <span className="font-mono">
-                                        {item.unitCost.toFixed(2)} {currencySymbol}/шт
-                                      </span>
-                                      {qty > 1 && (
-                                        <span className="ml-1 font-normal text-slate-500">
-                                          (разом {itemCostTotal.toFixed(0)}{' '}
-                                          {currencySymbol})
-                                        </span>
-                                      )}
-                                    </span>
-                                    <span
-                                      className={`font-semibold ${itemMargin >= 0
-                                        ? 'text-emerald-700 dark:text-emerald-400'
-                                        : 'text-red-600 dark:text-red-400'
-                                        }`}
-                                    >
-                                      Маржа: {itemMargin >= 0 ? '+' : ''}
-                                      {itemMargin.toFixed(0)} {currencySymbol} (
-                                      {itemMarginPct}%)
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            })()}
                       </div>
                     </div>
                   ))}

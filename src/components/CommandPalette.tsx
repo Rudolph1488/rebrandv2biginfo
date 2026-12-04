@@ -18,6 +18,7 @@ import {
   X,
   ArrowRight,
   PhoneCall,
+  Calculator,
 } from 'lucide-react';
 
 interface CommandItem {
@@ -93,6 +94,13 @@ export function CommandPalette({
       href: `${base}/orders`,
       hint: 'Воронка замовлень',
       icon: ShoppingCart,
+      visible: isAdmin || canOrders,
+    },
+    {
+      label: 'Калькулятор прорахунку',
+      href: `${base}/calculator`,
+      hint: 'Розрахунок DTF, вишивки та маржі',
+      icon: Calculator,
       visible: isAdmin || canOrders,
     },
     {
