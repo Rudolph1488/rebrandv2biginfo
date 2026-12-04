@@ -63,6 +63,7 @@ export default function ClientsClient({
   const [searching, setSearching] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const isSearching = search.trim().length > 0;
   const clients = isSearching && searchResults ? searchResults.items : createdOrUpdatedClients;
@@ -178,6 +179,7 @@ export default function ClientsClient({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
+    setCreateError(null);
     const supabase = createClient();
 
     const payload = {
@@ -203,7 +205,9 @@ export default function ClientsClient({
       .select()
       .single();
 
-    if (!error && data) {
+    if (error) {
+      setCreateError(error.message);
+    } else if (data) {
       setClients([data as ClientRecord, ...clients]);
       setModalOpen(false);
       setContactPerson('');
@@ -586,6 +590,11 @@ export default function ClientsClient({
             </div>
 
             <form onSubmit={handleCreate} className="space-y-3.5">
+              {createError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">
+                  Помилка збереження: {createError}
+                </div>
+              )}
               {/* B2C / B2B Switch */}
               <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-white/10">
                 <button

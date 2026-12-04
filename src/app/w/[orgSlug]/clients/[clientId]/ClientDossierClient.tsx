@@ -72,6 +72,7 @@ export default function ClientDossierClient({
   const [segment, setSegment] = useState(initialClient.segment || '');
   const [notes, setNotes] = useState(initialClient.notes || '');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const currencySymbol =
     org.currency === 'USD' ? '$' : org.currency === 'EUR' ? '€' : '₴';
@@ -115,6 +116,7 @@ export default function ClientDossierClient({
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
     setSavingEdit(true);
+    setEditError(null);
     const supabase = createClient();
     const { data, error } = await supabase
       .from('clients')
@@ -138,7 +140,9 @@ export default function ClientDossierClient({
       .select()
       .single();
 
-    if (!error && data) {
+    if (error) {
+      setEditError(error.message);
+    } else if (data) {
       setClient(data as ClientRecord);
       setQuickNotes(notes);
       setTab('overview');
@@ -521,6 +525,11 @@ export default function ClientDossierClient({
           onSubmit={handleSaveEdit}
           className="ios-glass space-y-4 rounded-[26px] p-6"
         >
+          {editError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">
+              Помилка збереження: {editError}
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
