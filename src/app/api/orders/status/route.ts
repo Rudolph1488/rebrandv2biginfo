@@ -37,7 +37,7 @@ export async function POST(request: Request) {
       await Promise.all([
         admin
           .from('order_statuses')
-          .select('id, name, position')
+          .select('id, name, position, is_final')
           .eq('org_id', orgId)
           .order('position', { ascending: true }),
         admin
@@ -78,12 +78,19 @@ export async function POST(request: Request) {
     );
     const effectiveDeadline = cleanDeadline || orderMeta.deadline;
 
+    const isFinalTarget =
+      Boolean(targetStageCheck?.is_final) ||
+      Boolean(
+        targetStageCheck?.name &&
+          /виконан|отриман|завершен/i.test(targetStageCheck.name)
+      );
+
     if (
       targetStageCheck &&
       targetStageCheck.position > 0 &&
       !/скасов/i.test(targetStageCheck.name)
     ) {
-      if (!hasMockup) {
+      if (!hasMockup && !isFinalTarget) {
         return NextResponse.json(
           {
             error: `Прикріпіть хоча б один макет перед переведенням у «${targetStageCheck.name}»`,

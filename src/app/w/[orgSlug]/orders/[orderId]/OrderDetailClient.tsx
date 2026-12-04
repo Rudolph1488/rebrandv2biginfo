@@ -2357,11 +2357,17 @@ export default function OrderDetailClient({
       {pendingStage && (() => {
         const currentStage = statuses.find((s) => s.id === statusId);
         const isCancelTarget = /скасов/i.test(pendingStage.name);
+        const isFinalOrDoneTarget =
+          Boolean(pendingStage.is_final) ||
+          /виконан|отриман|завершен/i.test(pendingStage.name);
         const hasAnyMockup = items.some(
           (i) => i.mockupUrls.length > 0 || Boolean(i.mockupUrl.trim())
         );
         const needsMockup =
-          pendingStage.position > 0 && !isCancelTarget && !hasAnyMockup;
+          pendingStage.position > 0 &&
+          !isCancelTarget &&
+          !isFinalOrDoneTarget &&
+          !hasAnyMockup;
         const needsDeadline =
           pendingStage.position > 0 && !isCancelTarget && !deadline;
         const canConfirm =
