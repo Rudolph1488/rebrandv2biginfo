@@ -47,9 +47,15 @@ export default async function ClientsPage({
     query = query.eq('segment', cleanSegment);
   }
 
-  const [{ data: clients, count }, { data: segRows }, campaignsRes] =
+  const [{ data: clients, count }, { data: segCatalogRows }, { data: segRows }, campaignsRes] =
     await Promise.all([
       query.order('created_at', { ascending: false }).range(from, to),
+      supabase
+        .from('client_segments')
+        .select('name')
+        .eq('org_id', org.id)
+        .order('position', { ascending: true })
+        .order('name', { ascending: true }),
       supabase
         .from('clients')
         .select('segment')
@@ -65,12 +71,13 @@ export default async function ClientsPage({
     ]);
 
   const segments = Array.from(
-    new Set(
-      (segRows || [])
+    new Set([
+      ...(segCatalogRows || []).map((r) => (r.name as string).trim()).filter(Boolean),
+      ...(segRows || [])
         .map((r) => (r.segment as string | null)?.trim())
-        .filter((s): s is string => Boolean(s))
-    )
-  ).sort((a, b) => a.localeCompare(b, 'uk'));
+        .filter((s): s is string => Boolean(s)),
+    ])
+  );
 
   return (
     <ClientsClient

@@ -20,19 +20,28 @@ export default async function ReportsPage({
   const canViewCost = isAdmin || permissions.view_cost_price;
   const supabase = await createClient();
 
-  const { data: segRows } = await supabase
-    .from('clients')
-    .select('segment')
-    .eq('org_id', org.id)
-    .not('segment', 'is', null);
+  const [{ data: segCatalogRows }, { data: segRows }] = await Promise.all([
+    supabase
+      .from('client_segments')
+      .select('name')
+      .eq('org_id', org.id)
+      .order('position', { ascending: true })
+      .order('name', { ascending: true }),
+    supabase
+      .from('clients')
+      .select('segment')
+      .eq('org_id', org.id)
+      .not('segment', 'is', null),
+  ]);
 
   const availableSegments = Array.from(
-    new Set(
-      (segRows || [])
+    new Set([
+      ...(segCatalogRows || []).map((r) => (r.name as string).trim()).filter(Boolean),
+      ...(segRows || [])
         .map((r) => (r.segment as string | null)?.trim())
-        .filter((s): s is string => Boolean(s))
-    )
-  ).sort((a, b) => a.localeCompare(b, 'uk'));
+        .filter((s): s is string => Boolean(s)),
+    ])
+  );
 
   return (
     <ReportsClient

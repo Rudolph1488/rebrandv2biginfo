@@ -21,15 +21,6 @@ import {
   PhoneCall,
 } from 'lucide-react';
 
-const SEGMENT_PRESETS = [
-  'Бізнес',
-  'Ресторани',
-  'Салони краси',
-  'Медицина',
-  'ІТ',
-  'Роздріб',
-];
-
 export default function ClientsClient({
   org,
   initialClients,
@@ -318,7 +309,7 @@ export default function ClientsClient({
           >
             Усі аудиторії
           </button>
-          {Array.from(new Set([...SEGMENT_PRESETS, ...segments])).map((seg) => (
+          {segments.map((seg) => (
             <button
               key={seg}
               type="button"
@@ -713,31 +704,29 @@ export default function ClientsClient({
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Група / Аудиторія (сегмент)
-                </label>
-                <input
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Група / Аудиторія (сегмент)
+                  </label>
+                  <Link
+                    href={`/w/${org.slug}/settings`}
+                    className="text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    Налаштувати →
+                  </Link>
+                </div>
+                <select
                   value={segment}
                   onChange={(e) => setSegment(e.target.value)}
-                  placeholder="Напр. Бізнес, Ресторани, Салони краси"
                   className={inputCls}
-                />
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {SEGMENT_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setSegment(preset)}
-                      className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold transition ${
-                        segment === preset
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300'
-                      }`}
-                    >
-                      {preset}
-                    </button>
+                >
+                  <option value="">— Без сегмента —</option>
+                  {segments.map((seg) => (
+                    <option key={seg} value={seg}>
+                      {seg}
+                    </option>
                   ))}
-                </div>
+                </select>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">

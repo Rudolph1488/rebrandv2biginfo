@@ -2336,14 +2336,7 @@ export default function CommunicationsClient({
                 className={inputCls}
               >
                 <option value="__all__">Усі клієнти з бази</option>
-                {Array.from(
-                  new Set([
-                    'Бізнес',
-                    'Ресторани',
-                    'Салони краси',
-                    ...clientSegments,
-                  ])
-                ).map((seg) => (
+                {clientSegments.map((seg) => (
                   <option key={seg} value={seg}>
                     {seg}
                   </option>

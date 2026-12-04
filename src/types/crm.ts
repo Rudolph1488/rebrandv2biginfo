@@ -68,6 +68,15 @@ export interface OrderStatus {
   is_final: boolean;
 }
 
+export interface ClientSegmentRecord {
+  id: string;
+  org_id: string;
+  name: string;
+  color: string;
+  position: number;
+  created_at: string;
+}
+
 export interface ClientRecord {
   id: string;
   org_id: string;

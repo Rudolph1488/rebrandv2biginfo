@@ -26,6 +26,7 @@ export default async function ClientDossierPage({
     campaignsRes,
     interactionsRes,
     linkedLeadsRes,
+    segCatalogRes,
   ] = await Promise.all([
     supabase
       .from('clients')
@@ -67,6 +68,12 @@ export default async function ClientDossierPage({
       .eq('converted_client_id', clientId)
       .order('created_at', { ascending: false })
       .limit(20),
+    supabase
+      .from('client_segments')
+      .select('name')
+      .eq('org_id', org.id)
+      .order('position', { ascending: true })
+      .order('name', { ascending: true }),
   ]);
 
   if (!clientRes.data) {
@@ -105,6 +112,13 @@ export default async function ClientDossierPage({
         linkedLeadsRes.error ? [] : ((linkedLeadsRes.data || []) as never[])
       }
       paidTotal={paidTotal}
+      segments={
+        segCatalogRes.error
+          ? []
+          : (segCatalogRes.data || [])
+              .map((r) => (r.name as string).trim())
+              .filter(Boolean)
+      }
     />
   );
 }

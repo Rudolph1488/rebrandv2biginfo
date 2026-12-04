@@ -92,6 +92,7 @@ export default function ClientDossierClient({
   initialInteractions = [],
   linkedLeads = [],
   paidTotal = 0,
+  segments = [],
 }: {
   org: Organization;
   currentUserId: string;
@@ -104,6 +105,7 @@ export default function ClientDossierClient({
   initialInteractions?: InteractionRow[];
   linkedLeads?: LinkedLeadRow[];
   paidTotal?: number;
+  segments?: string[];
 }) {
   const router = useRouter();
   const [client, setClient] = useState<ClientRecord>(initialClient);
@@ -1047,33 +1049,34 @@ export default function ClientDossierClient({
               </>
             )}
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                Група / Аудиторія (сегмент)
-              </label>
-              <input
+              <div className="mb-1 flex items-center justify-between">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Група / Аудиторія (сегмент)
+                </label>
+                <Link
+                  href={`/w/${org.slug}/settings`}
+                  className="text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                >
+                  Налаштувати →
+                </Link>
+              </div>
+              <select
                 value={segment}
                 onChange={(e) => setSegment(e.target.value)}
-                placeholder="Напр. Бізнес, Ресторани, Салони краси"
                 className={inputCls}
-              />
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {['Бізнес', 'Ресторани', 'Салони краси', 'Медицина', 'ІТ', 'Роздріб'].map(
-                  (preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setSegment(preset)}
-                      className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold transition ${
-                        segment === preset
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300'
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  )
-                )}
-              </div>
+              >
+                <option value="">— Без сегмента —</option>
+                {Array.from(
+                  new Set([
+                    ...segments,
+                    ...(client.segment ? [client.segment] : []),
+                  ])
+                ).map((seg) => (
+                  <option key={seg} value={seg}>
+                    {seg}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">

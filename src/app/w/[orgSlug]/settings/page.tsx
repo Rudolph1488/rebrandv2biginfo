@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import SettingsClient from './SettingsClient';
-import type { AuditLogRecord, OrderStatus } from '@/types/crm';
+import type { AuditLogRecord, ClientSegmentRecord, OrderStatus } from '@/types/crm';
 
 export default async function SettingsPage({
   params,
@@ -18,8 +18,15 @@ export default async function SettingsPage({
 
   const supabase = await createClient();
 
-  const [membersRes, pushSubsRes, invitesRes, channelsRes, statusesRes, auditRes] =
-    await Promise.all([
+  const [
+    membersRes,
+    pushSubsRes,
+    invitesRes,
+    channelsRes,
+    statusesRes,
+    auditRes,
+    segmentsRes,
+  ] = await Promise.all([
       supabase
         .from('organization_members')
         .select(
@@ -58,6 +65,12 @@ export default async function SettingsPage({
             .order('created_at', { ascending: false })
             .limit(100)
         : Promise.resolve({ data: [], error: null }),
+      supabase
+        .from('client_segments')
+        .select('*')
+        .eq('org_id', org.id)
+        .order('position', { ascending: true })
+        .order('name', { ascending: true }),
     ]);
 
   let membersData = membersRes.data;
@@ -98,6 +111,10 @@ export default async function SettingsPage({
         (auditRes.data || []) as unknown as AuditLogRecord[]
       }
       auditMigrationMissing={Boolean(auditRes.error)}
+      initialSegments={
+        segmentsRes.error ? [] : ((segmentsRes.data || []) as ClientSegmentRecord[])
+      }
+      segmentsMigrationMissing={Boolean(segmentsRes.error)}
     />
   );
 }

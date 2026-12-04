@@ -51,10 +51,11 @@ export default async function CommunicationsPage({
       .eq('org_id', org.id),
     isAdmin
       ? supabase
-        .from('clients')
-        .select('segment')
+        .from('client_segments')
+        .select('name')
         .eq('org_id', org.id)
-        .not('segment', 'is', null)
+        .order('position', { ascending: true })
+        .order('name', { ascending: true })
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -102,10 +103,10 @@ export default async function CommunicationsPage({
   const clientSegments = Array.from(
     new Set(
       (clientSegRes.data || [])
-        .map((r) => (r.segment as string | null)?.trim())
+        .map((r) => (r.name as string | null)?.trim())
         .filter((s): s is string => Boolean(s))
     )
-  ).sort((a, b) => a.localeCompare(b, 'uk'));
+  );
 
   return (
     <CommunicationsClient
