@@ -14,6 +14,15 @@ import { recordClientAuditLog } from '@/lib/clientAudit';
 import { StageConfirmModal } from './components/StageConfirmModal';
 import { DeleteOrderModal } from './components/DeleteOrderModal';
 import { InvoiceChoiceModal } from './components/InvoiceChoiceModal';
+import { OrderHeaderBar } from './components/OrderHeaderBar';
+import { OrderMockupsSection } from './components/OrderMockupsSection';
+import { OrderDeliverySection } from './components/OrderDeliverySection';
+import { OrderSidebarPanels } from './components/OrderSidebarPanels';
+import {
+  emptyDetailItem,
+  type DtfZoneDraft,
+  type ItemDraft,
+} from './components/types';
 import type {
   AuditLogRecord,
   BrandingMethod,
@@ -30,78 +39,12 @@ import type {
 } from '@/types/crm';
 import {
   ArrowLeft,
-  Save,
   Loader2,
   Plus,
   Trash2,
-  User,
-  Phone,
-  Printer,
-  Truck,
-  Wallet,
-  CheckCircle2,
-  ExternalLink,
-  Search,
-  CalendarDays,
   ImagePlus,
   X,
-  ArrowRight,
-  History,
-  PackageCheck,
-  Check,
-  FileImage,
 } from 'lucide-react';
-
-interface DtfZoneDraft {
-  printZoneId: string | null;
-  zone: string;
-  widthCm: number;
-  heightCm: number;
-}
-
-interface ItemDraft {
-  id?: string;
-  product_id: string | null;
-  name: string;
-  qty: number;
-  base_price: number;
-  base_cost: number;
-  unit_price: number;
-  unit_cost: number;
-  brandingMode: BrandingMode;
-  apparelMethod: 'dtf' | 'embroidery';
-  dtfZones: DtfZoneDraft[];
-  selectedOptionIds: string[];
-  draftZoneId: string;
-  draftZone: string;
-  draftW: number | '';
-  draftH: number | '';
-  mockupUrl: string;
-  mockupUrls: string[];
-  attributes?: Record<string, string> | null;
-}
-
-function emptyDetailItem(firstZone?: PrintZoneRecord): ItemDraft {
-  return {
-    product_id: null,
-    name: '',
-    qty: 1,
-    base_price: 0,
-    base_cost: 0,
-    unit_price: 0,
-    unit_cost: 0,
-    brandingMode: 'none',
-    apparelMethod: 'dtf',
-    dtfZones: [],
-    selectedOptionIds: [],
-    draftZoneId: firstZone?.id || '',
-    draftZone: firstZone?.name || 'Серце',
-    draftW: firstZone ? Number(firstZone.default_width_cm) : 10,
-    draftH: firstZone ? Number(firstZone.default_height_cm) : 10,
-    mockupUrl: '',
-    mockupUrls: [],
-  };
-}
 
 export default function OrderDetailClient({
   org,
@@ -903,188 +846,23 @@ export default function OrderDetailClient({
       </Link>
 
       {/* iOS Liquid Glass Header + Full-Width Segmented Pipeline */}
-      <div className="ios-glass overflow-hidden rounded-[28px]">
-        <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:px-7 sm:py-6">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-mono text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
-                Замовлення #{order.order_number}
-              </h1>
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                {order.source_name}
-              </span>
-              {order.stock_deducted && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-                  <Check className="h-3 w-3" /> Списано зі складу
-                </span>
-              )}
-              {order.production_status === 'done' && (
-                <Link
-                  href={`/w/${org.slug}/packing`}
-                  className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300"
-                >
-                  <PackageCheck className="h-3 w-3" /> Вироблено → Пакування
-                </Link>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-              <span>
-                Створено {new Date(order.created_at).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' })}
-              </span>
-              {order.client?.contact_person && (
-                <>
-                  <span className="text-slate-300 dark:text-white/15">•</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
-                    {order.client.contact_person}
-                  </span>
-                </>
-              )}
-              <span className="text-slate-300 dark:text-white/15">•</span>
-              <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                {totalAmount.toFixed(2)} {currencySymbol}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setInvoiceChoiceOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15"
-            >
-              <Printer className="h-3.5 w-3.5 text-indigo-500" />
-              Рахунок
-            </button>
-            {(() => {
-              const currIdx = statuses.findIndex((s) => s.id === statusId);
-              const nextStage =
-                currIdx >= 0 && currIdx + 1 < statuses.length
-                  ? statuses[currIdx + 1]
-                  : null;
-              if (!nextStage || /скасов/i.test(nextStage.name)) return null;
-              const label =
-                currIdx === 0
-                  ? 'Підтвердити замовлення'
-                  : nextStage.is_final
-                    ? `Завершити: ${nextStage.name}`
-                    : `Далі: ${nextStage.name}`;
-              return (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModalDeadline(deadline || '');
-                    setPendingStage(nextStage);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98]"
-                  style={{ backgroundColor: org.primary_color }}
-                >
-                  <span>{label}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              );
-            })()}
-
-            {canDelete && (
-              <button
-                type="button"
-                onClick={() => setDeleteModalOpen(true)}
-                className="rounded-xl border border-slate-200/90 p-2.5 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-white/10 dark:hover:border-red-500/30 dark:hover:bg-red-500/10"
-                title="Видалити замовлення"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Full-Width Segmented Stage Bar */}
-        {statuses.length > 0 && (() => {
-          const currIdx = statuses.findIndex((s) => s.id === statusId);
-          return (
-            <div className="border-t border-slate-200/80 bg-slate-50/70 dark:border-white/[0.08] dark:bg-white/[0.02]">
-              <div className="flex overflow-x-auto divide-x divide-slate-200/80 dark:divide-white/[0.07]">
-                {statuses.map((st, idx) => {
-                  const isCancelled = /скасов/i.test(st.name);
-                  const isDone = currIdx > idx && !isCancelled;
-                  const isCurrent = currIdx === idx;
-                  const accent = st.color || org.primary_color;
-                  const stageLog = auditLogs.find(
-                    (l) =>
-                      (l.action === 'order.status_changed' ||
-                        l.action === 'order.status_and_deduct') &&
-                      (l.metadata?.new_status_id === st.id ||
-                        l.metadata?.stage_name === st.name)
-                  );
-                  const stageTimestamp =
-                    stageLog?.created_at ||
-                    (idx === 0
-                      ? order.created_at
-                      : isCurrent
-                        ? order.updated_at || order.created_at
-                        : null);
-
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      disabled={isCurrent}
-                      onClick={() => {
-                        if (!isCurrent) {
-                          setModalDeadline(deadline || '');
-                          setPendingStage(st);
-                        }
-                      }}
-                      className={`group relative flex min-w-[116px] flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-3 py-2.5 text-xs font-semibold transition ${isCurrent
-                        ? 'text-white'
-                        : isDone
-                          ? 'bg-emerald-500/[0.06] text-emerald-700 hover:bg-emerald-500/[0.12] dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20'
-                          : isCancelled
-                            ? 'text-slate-400 hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-500/10 dark:hover:text-red-400'
-                            : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.04] dark:hover:text-white'
-                        }`}
-                      style={
-                        isCurrent ? { backgroundColor: accent } : undefined
-                      }
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        {isDone && (
-                          <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5] text-emerald-600 dark:text-emerald-400" />
-                        )}
-                        {!isDone && !isCurrent && (
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full opacity-75"
-                            style={{ backgroundColor: accent }}
-                          />
-                        )}
-                        <span>{st.name}</span>
-                      </span>
-                      {stageTimestamp && (isDone || isCurrent) && (
-                        <span
-                          className={`font-mono text-[10px] font-medium tabular-nums ${isCurrent
-                            ? 'text-white/85'
-                            : 'text-emerald-700/75 dark:text-emerald-300/75'
-                            }`}
-                        >
-                          {new Date(stageTimestamp).toLocaleString('uk-UA', {
-                            timeZone: 'Europe/Kyiv',
-                            day: '2-digit',
-                            month: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                      )}
-                      {isDone && (
-                        <span className="absolute inset-x-0 bottom-0 h-[2px] bg-emerald-500/70" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
-      </div>
+      <OrderHeaderBar
+        orgSlug={org.slug}
+        primaryColor={org.primary_color}
+        order={order}
+        statuses={statuses}
+        statusId={statusId}
+        totalAmount={totalAmount}
+        currencySymbol={currencySymbol}
+        auditLogs={auditLogs}
+        canDelete={canDelete}
+        onOpenInvoiceChoice={() => setInvoiceChoiceOpen(true)}
+        onSelectStage={(stage) => {
+          setModalDeadline(deadline || '');
+          setPendingStage(stage);
+        }}
+        onOpenDelete={() => setDeleteModalOpen(true)}
+      />
 
       {errorMsg && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
@@ -1561,798 +1339,96 @@ export default function OrderDetailClient({
           </div>
 
           {/* Mockups Block */}
-          {(() => {
-            const totalMockups = items.reduce(
-              (sum, i) => sum + i.mockupUrls.length,
-              0
-            );
-            const itemsWithMockup = items.filter(
-              (i) => i.mockupUrls.length > 0
-            ).length;
-            return (
-              <div className="ios-glass space-y-4 rounded-[26px] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                      <FileImage className="h-4 w-4 text-indigo-500" />
-                      Макети до замовлення ({totalMockups})
-                    </h2>
-                    <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Підтримується <kbd className="rounded bg-slate-900/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">Ctrl+V</kbd> після <kbd className="rounded bg-slate-900/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">Win+Shift+S</kbd>, перетягування та кілька фото (перед/зад/бік). Стискається в WebP ~20 КБ.
-                    </p>
-                  </div>
-                  {itemsWithMockup > 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                      <Check className="h-3 w-3" /> Готово до підтвердження
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                      Потрібен макет для підтвердження
-                    </span>
-                  )}
-                </div>
-
-                {items.length === 0 ? (
-                  <p className="text-xs text-slate-400">
-                    Додайте позицію замовлення, щоб прикріпити макет.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {items.map((item, idx) => {
-                      const urls = item.mockupUrls;
-                      const draftUrl = mockupUrlDrafts[idx] ?? '';
-                      const isActiveTarget = activeMockupIdx === idx;
-                      const isDragOver = dragOverMockupIdx === idx;
-
-                      return (
-                        <div
-                          key={item.id || idx}
-                          onClick={() => setActiveMockupIdx(idx)}
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            if (dragOverMockupIdx !== idx) {
-                              setDragOverMockupIdx(idx);
-                            }
-                          }}
-                          onDragLeave={() => {
-                            if (dragOverMockupIdx === idx) {
-                              setDragOverMockupIdx(null);
-                            }
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            setDragOverMockupIdx(null);
-                            setActiveMockupIdx(idx);
-                            if (e.dataTransfer.files?.length) {
-                              handleDetailMockupUpload(
-                                idx,
-                                e.dataTransfer.files
-                              );
-                            }
-                          }}
-                          className={`rounded-2xl border p-3.5 transition ${isDragOver
-                            ? 'border-dashed border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-500/15'
-                            : isActiveTarget && items.length > 1
-                              ? 'border-indigo-400/70 bg-white/65 dark:border-indigo-400/40 dark:bg-white/[0.06]'
-                              : 'border-white/75 bg-white/55 dark:border-white/10 dark:bg-white/[0.04]'
-                            }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                                  {item.name}
-                                </p>
-                                {items.length > 1 && isActiveTarget && (
-                                  <span className="rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
-                                    Активно для Ctrl+V
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                                Кількість: {item.qty} шт · Макетів: {urls.length}
-                              </p>
-                            </div>
-
-                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white/80 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20">
-                              {uploadingMockupIdx === idx ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-500" />
-                              ) : (
-                                <ImagePlus className="h-3.5 w-3.5 text-indigo-500" />
-                              )}
-                              <span>
-                                {urls.length > 0
-                                  ? '+ Додати ще фото'
-                                  : 'Завантажити макети'}
-                              </span>
-                              <input
-                                type="file"
-                                multiple
-                                accept="image/*"
-                                className="hidden"
-                                disabled={uploadingMockupIdx === idx}
-                                onChange={(e) => {
-                                  if (e.target.files?.length) {
-                                    handleDetailMockupUpload(
-                                      idx,
-                                      e.target.files
-                                    );
-                                  }
-                                  e.target.value = '';
-                                }}
-                              />
-                            </label>
-                          </div>
-
-                          {/* Multi-mockup thumbnail grid */}
-                          {urls.length > 0 && (
-                            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                              {urls.map((url, mIdx) => (
-                                <div
-                                  key={url}
-                                  className="group relative overflow-hidden rounded-xl border border-white/80 bg-white/75 dark:border-white/10 dark:bg-black/30"
-                                >
-                                  <div className="flex items-center justify-between border-b border-slate-900/[0.06] px-2 py-1 text-[10px] dark:border-white/10">
-                                    <span className="font-mono font-bold text-slate-500">
-                                      #{mIdx + 1}
-                                    </span>
-                                    <div className="flex items-center gap-1">
-                                      <a
-                                        href={url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        title="Відкрити"
-                                        className="rounded p-0.5 text-indigo-600 hover:bg-indigo-500/10 dark:text-indigo-400"
-                                      >
-                                        <ExternalLink className="h-3 w-3" />
-                                      </a>
-                                      <button
-                                        type="button"
-                                        title="Видалити макет"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          saveItemMockups(
-                                            idx,
-                                            urls.filter((u) => u !== url),
-                                            url
-                                          );
-                                        }}
-                                        className="rounded p-0.5 text-slate-400 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
-                                      >
-                                        <Trash2 className="h-3 w-3" />
-                                      </button>
-                                    </div>
-                                  </div>
-                                  {!failedMockupPreviews[url] ? (
-                                    <a
-                                      href={url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="block p-1.5"
-                                    >
-                                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                                      <img
-                                        src={url}
-                                        alt={`Макет #${mIdx + 1} ${item.name}`}
-                                        onError={() =>
-                                          setFailedMockupPreviews((prev) => ({
-                                            ...prev,
-                                            [url]: true,
-                                          }))
-                                        }
-                                        className="h-32 w-full rounded-lg object-contain"
-                                      />
-                                    </a>
-                                  ) : (
-                                    <a
-                                      href={url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="flex h-20 items-center justify-center px-2 text-center text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-                                    >
-                                      Відкрити файл ↗
-                                    </a>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* URL Input for external links */}
-                          <div className="mt-2.5 flex items-center gap-2">
-                            <input
-                              type="url"
-                              value={draftUrl}
-                              onChange={(e) =>
-                                setMockupUrlDrafts((prev) => ({
-                                  ...prev,
-                                  [idx]: e.target.value,
-                                }))
-                              }
-                              placeholder="Вставте скрін (Ctrl+V) або посилання на макет (Drive, Figma)..."
-                              className="w-full rounded-xl border border-white/80 bg-white/75 px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
-                            />
-                            <button
-                              type="button"
-                              disabled={!draftUrl.trim()}
-                              onClick={async () => {
-                                await saveItemMockups(idx, [...urls, draftUrl]);
-                                setMockupUrlDrafts((prev) => ({
-                                  ...prev,
-                                  [idx]: '',
-                                }));
-                              }}
-                              className="shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-white/15"
-                            >
-                              Додати
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
+          <OrderMockupsSection
+            items={items}
+            activeMockupIdx={activeMockupIdx}
+            onSetActiveMockupIdx={setActiveMockupIdx}
+            dragOverMockupIdx={dragOverMockupIdx}
+            onSetDragOverMockupIdx={setDragOverMockupIdx}
+            uploadingMockupIdx={uploadingMockupIdx}
+            onUploadMockups={handleDetailMockupUpload}
+            onSaveItemMockups={saveItemMockups}
+            mockupUrlDrafts={mockupUrlDrafts}
+            onChangeMockupUrlDraft={(idx, val) =>
+              setMockupUrlDrafts((prev) => ({ ...prev, [idx]: val }))
+            }
+            failedMockupPreviews={failedMockupPreviews}
+            onMarkPreviewFailed={(url) =>
+              setFailedMockupPreviews((prev) => ({ ...prev, [url]: true }))
+            }
+          />
 
           {/* Delivery & Warehouse */}
-          <div className="ios-glass space-y-4 rounded-[26px] p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <Truck className="h-4 w-4 text-slate-400" />
-                Доставка, Склад і Нотатки
-              </h2>
-              {!isEditingDelivery && (
-                <button
-                  type="button"
-                  onClick={() => setIsEditingDelivery(true)}
-                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                >
-                  Редагувати
-                </button>
-              )}
-            </div>
-
-            {!isEditingDelivery ? (
-              <div className="space-y-2.5 text-sm">
-                <div className="flex justify-between border-b border-slate-100 pb-2 dark:border-white/10">
-                  <span className="text-xs text-slate-500">Склад:</span>
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                    {warehouses.find((w) => w.id === warehouseId)?.name || 'Не вказано'}
-                  </span>
-                </div>
-                <div className="flex justify-between border-b border-slate-100 pb-2 dark:border-white/10">
-                  <span className="text-xs text-slate-500">ТТН Нової Пошти:</span>
-                  <span className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                    {ttn || '—'}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-4 border-b border-slate-100 pb-2 dark:border-white/10">
-                  <span className="shrink-0 text-xs text-slate-500">Адреса доставки:</span>
-                  <span className="text-right text-xs font-medium text-slate-800 dark:text-slate-200">
-                    {deliveryCity || deliveryWarehouse
-                      ? `${deliveryCity}${deliveryWarehouse ? `, ${deliveryWarehouse}` : ''}`
-                      : 'Не вказано'}
-                  </span>
-                </div>
-                {notes && (
-                  <div className="pt-1">
-                    <p className="text-xs text-slate-500">Нотатки:</p>
-                    <p className="mt-1 whitespace-pre-line text-xs text-slate-700 dark:text-slate-300">
-                      {notes}
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Склад відвантаження
-                    </label>
-                    <select
-                      value={warehouseId}
-                      onChange={(e) => setWarehouseId(e.target.value)}
-                      className={inputCls}
-                    >
-                      <option value="">— Без складу —</option>
-                      {warehouses.map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      ТТН Нової Пошти
-                    </label>
-                    <div className="flex gap-1.5">
-                      <input
-                        value={ttn}
-                        onChange={(e) => setTtn(e.target.value)}
-                        placeholder="20450000000000"
-                        className={`${inputCls} font-mono`}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCreateTtn}
-                        disabled={
-                          creatingTtn ||
-                          !npCityRef ||
-                          !npWarehouseRef ||
-                          !order.client?.phone
-                        }
-                        title={
-                          !npCityRef || !npWarehouseRef
-                            ? 'Оберіть місто та відділення через пошук Нової Пошти'
-                            : !order.client?.phone
-                              ? 'У клієнта не вказаний телефон'
-                              : 'Згенерувати ТТН в кабінеті Нової Пошти'
-                        }
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-                      >
-                        {creatingTtn && (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        )}
-                        Створити ТТН
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Місто (Нова Пошта)
-                    </label>
-                    <div className="flex gap-1.5">
-                      <input
-                        value={deliveryCity}
-                        onChange={(e) => {
-                          setDeliveryCity(e.target.value);
-                          setNpCityRef('');
-                          setNpWarehouseRef('');
-                          setNpWarehouses([]);
-                        }}
-                        placeholder="Київ"
-                        className={inputCls}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSearchNpCity}
-                        disabled={npSearching}
-                        title="Знайти місто в базі Нової Пошти"
-                        className="rounded-xl border border-slate-200 px-3 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                      >
-                        {npSearching ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Search className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-                    {npCities.length > 0 && (
-                      <div className="mt-1 max-h-32 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 text-xs dark:border-white/10 dark:bg-[#131722]">
-                        {npCities.map((c) => (
-                          <button
-                            key={c.DeliveryCity}
-                            type="button"
-                            onClick={() => {
-                              setDeliveryCity(c.Present);
-                              setNpCityRef(c.DeliveryCity);
-                              setNpWarehouseRef('');
-                              setNpWarehouses([]);
-                              setNpCities([]);
-                              handleSearchNpWarehouses(c.DeliveryCity);
-                            }}
-                            className="block w-full rounded-lg px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-white/10"
-                          >
-                            {c.Present}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Відділення / Поштомат
-                    </label>
-                    <div className="flex gap-1.5">
-                      <input
-                        value={deliveryWarehouse}
-                        onChange={(e) => {
-                          setDeliveryWarehouse(e.target.value);
-                          setNpWarehouseRef('');
-                        }}
-                        placeholder="Відділення №5"
-                        className={inputCls}
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleSearchNpWarehouses(npCityRef, deliveryWarehouse)
-                        }
-                        disabled={!npCityRef || npWhSearching}
-                        title={
-                          npCityRef
-                            ? 'Знайти відділення в обраному місті'
-                            : 'Спочатку знайдіть і оберіть місто'
-                        }
-                        className="rounded-xl border border-slate-200 px-3 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                      >
-                        {npWhSearching ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Search className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-                    {npWarehouses.length > 0 && (
-                      <div className="mt-1 max-h-36 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 text-xs dark:border-white/10 dark:bg-[#131722]">
-                        {npWarehouses.map((w) => (
-                          <button
-                            key={w.Ref}
-                            type="button"
-                            onClick={() => {
-                              setDeliveryWarehouse(w.Description);
-                              setNpWarehouseRef(w.Ref);
-                              setNpWarehouses([]);
-                            }}
-                            className="block w-full rounded-lg px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-white/10"
-                          >
-                            {w.Description}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                    Деталі / Нотатки
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className={inputCls}
-                  />
-                </div>
-
-                <div className="flex items-center gap-3 pt-1">
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
-                    style={{ backgroundColor: org.primary_color }}
-                  >
-                    {saving ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Save className="h-4 w-4" />
-                    )}
-                    Зберегти зміни
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingDelivery(false)}
-                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-medium text-slate-600 dark:border-white/10 dark:text-slate-300"
-                  >
-                    Скасувати
-                  </button>
-                </div>
-              </>
-            )}
-
-            {!isEditingDelivery && (isEditingItems || savedMsg) && (
-              <div className="flex items-center gap-3 pt-1">
-                {isEditingItems && (
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
-                    style={{ backgroundColor: org.primary_color }}
-                  >
-                    {saving ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Save className="h-4 w-4" />
-                    )}
-                    Зберегти позиції
-                  </button>
-                )}
-                {savedMsg && (
-                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                    ✓ Замовлення оновлено
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
+          <OrderDeliverySection
+            primaryColor={org.primary_color}
+            inputCls={inputCls}
+            order={order}
+            warehouses={warehouses}
+            warehouseId={warehouseId}
+            onChangeWarehouseId={setWarehouseId}
+            ttn={ttn}
+            onChangeTtn={setTtn}
+            deliveryCity={deliveryCity}
+            onChangeDeliveryCity={setDeliveryCity}
+            deliveryWarehouse={deliveryWarehouse}
+            onChangeDeliveryWarehouse={setDeliveryWarehouse}
+            notes={notes}
+            onChangeNotes={setNotes}
+            isEditingDelivery={isEditingDelivery}
+            onSetIsEditingDelivery={setIsEditingDelivery}
+            isEditingItems={isEditingItems}
+            saving={saving}
+            savedMsg={savedMsg}
+            npCityRef={npCityRef}
+            npWarehouseRef={npWarehouseRef}
+            onClearNpCity={() => {
+              setNpCityRef('');
+              setNpWarehouseRef('');
+              setNpWarehouses([]);
+            }}
+            onClearNpWarehouse={() => setNpWarehouseRef('')}
+            onPickNpCity={(c) => {
+              setDeliveryCity(c.Present);
+              setNpCityRef(c.DeliveryCity);
+              setNpWarehouseRef('');
+              setNpWarehouses([]);
+              setNpCities([]);
+              handleSearchNpWarehouses(c.DeliveryCity);
+            }}
+            onPickNpWarehouse={(w) => {
+              setDeliveryWarehouse(w.Description);
+              setNpWarehouseRef(w.Ref);
+              setNpWarehouses([]);
+            }}
+            npSearching={npSearching}
+            npWhSearching={npWhSearching}
+            npCities={npCities}
+            npWarehouses={npWarehouses}
+            creatingTtn={creatingTtn}
+            onSearchNpCity={handleSearchNpCity}
+            onSearchNpWarehouses={handleSearchNpWarehouses}
+            onCreateTtn={handleCreateTtn}
+          />
         </form>
 
         {/* RIGHT COL: DEADLINE + CLIENT + CASHFLOW */}
-        <div className="space-y-6">
-          {/* Deadline Card */}
-          <div className="ios-glass rounded-[26px] p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <CalendarDays className="h-4 w-4 text-indigo-500" />
-                Дедлайн відвантаження
-              </h2>
-              {savingDeadline && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />
-              )}
-            </div>
-
-            <div className="mt-3 flex items-center gap-2">
-              <input
-                type="date"
-                value={deadline}
-                disabled={savingDeadline}
-                onChange={(e) => handleQuickDeadline(e.target.value)}
-                className={inputCls}
-              />
-              {deadline && (
-                <button
-                  type="button"
-                  disabled={savingDeadline}
-                  onClick={() => handleQuickDeadline('')}
-                  title="Прибрати дедлайн"
-                  className="shrink-0 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5"
-                >
-                  Очистити
-                </button>
-              )}
-            </div>
-
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {[
-                { label: 'Сьогодні', days: 0 },
-                { label: 'Завтра', days: 1 },
-                { label: '+3 дні', days: 3 },
-              ].map((preset) => {
-                const d = new Date();
-                d.setDate(d.getDate() + preset.days);
-                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                const active = deadline === key;
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    disabled={savingDeadline}
-                    onClick={() => handleQuickDeadline(key)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${active
-                      ? 'bg-indigo-600 text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
-                      }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <Link
-                href={`/w/${org.slug}/calendar`}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-              >
-                Відкрити Календар →
-              </Link>
-              {deadline && (
-                <span
-                  className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${order.production_status === 'done'
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-                    : order.production_status === 'in_progress'
-                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400'
-                      : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
-                    }`}
-                >
-                  {order.production_status === 'done'
-                    ? 'Вироблено ✓'
-                    : order.production_status === 'in_progress'
-                      ? 'У виробництві'
-                      : 'Заявка на виробництво'}
-                  {(order.production_elapsed_seconds || 0) > 0 && (() => {
-                    const sec = Number(order.production_elapsed_seconds) || 0;
-                    const h = Math.floor(sec / 3600);
-                    const m = Math.floor((sec % 3600) / 60);
-                    return ` (${h > 0 ? `${h}г ` : ''}${m}хв)`;
-                  })()}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Client Card */}
-          <div className="ios-glass rounded-[26px] p-5">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Клієнт
-            </h2>
-            {order.client ? (
-              <div className="mt-3 space-y-2.5 text-sm">
-                <p className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
-                  <User className="h-4 w-4 text-slate-400" />
-                  {order.client.contact_person}
-                </p>
-                {order.client.phone && (
-                  <a
-                    href={`tel:${order.client.phone}`}
-                    className="flex items-center gap-2 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                  >
-                    <Phone className="h-3.5 w-3.5" /> {order.client.phone}
-                  </a>
-                )}
-                <Link
-                  href={`/w/${org.slug}/clients/${order.client.id}`}
-                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                >
-                  Відкрити Досьє <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            ) : (
-              <p className="mt-2 text-xs text-slate-400">Клієнт не прив&apos;язаний.</p>
-            )}
-          </div>
-
-          {/* 1-Click Payment to Cashflow (iOS Glass Tile) */}
-          {canCashflow && (
-            <div className="ios-glass relative overflow-hidden rounded-[26px] p-5">
-              <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-emerald-400/25 blur-2xl" />
-              <h2 className="relative flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <Wallet className="h-4 w-4 text-emerald-500" />
-                Оплата в Касу
-              </h2>
-
-              <div className="relative mt-3.5 space-y-1.5 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Сума замовлення:</span>
-                  <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-200">
-                    {totalAmount.toFixed(2)} {currencySymbol}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Сплачено:</span>
-                  <span className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                    {totalPaid.toFixed(2)} {currencySymbol}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-slate-900/[0.06] pt-2 dark:border-white/10">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">Залишок:</span>
-                  <span className="font-mono text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
-                    {remaining.toFixed(2)} {currencySymbol}
-                  </span>
-                </div>
-              </div>
-
-              {remaining > 0 ? (
-                <button
-                  type="button"
-                  disabled={paying}
-                  onClick={handleRecordPayment}
-                  className="relative mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3 text-xs font-bold text-white shadow-[0_8px_20px_-4px_rgba(16,185,129,0.55)] transition hover:bg-emerald-600 active:scale-[0.98] disabled:opacity-60"
-                >
-                  {paying ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4" />
-                  )}
-                  Прийняти {remaining.toFixed(0)} {currencySymbol} в Касу
-                </button>
-              ) : (
-                <div className="relative mt-4 rounded-2xl bg-emerald-500/15 py-2.5 text-center text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                  ✓ Повністю оплачено
-                </div>
-              )}
-            </div>
-          )}
-          {/* Order Activity Timeline */}
-          <div className="ios-glass rounded-[26px] p-5">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-              <History className="h-4 w-4 text-indigo-500" />
-              Стрічка подій
-            </h2>
-            {(() => {
-              const timeline = [...auditLogs];
-              if (!timeline.some((l) => l.action === 'order.created')) {
-                timeline.push({
-                  id: 'milestone-created',
-                  org_id: org.id,
-                  user_id: null,
-                  user_email: order.source_name || 'CRM',
-                  action: 'order.created',
-                  entity_type: 'order',
-                  entity_id: order.id,
-                  metadata: {},
-                  created_at: order.created_at,
-                });
-              }
-              if (
-                order.production_accepted_at &&
-                !timeline.some((l) => l.action === 'production.start')
-              ) {
-                timeline.push({
-                  id: 'milestone-prod-start',
-                  org_id: org.id,
-                  user_id: null,
-                  user_email: 'Виробництво',
-                  action: 'production.start',
-                  entity_type: 'order',
-                  entity_id: order.id,
-                  metadata: {},
-                  created_at: order.production_accepted_at,
-                });
-              }
-              if (
-                order.production_completed_at &&
-                !timeline.some((l) => l.action === 'production.done')
-              ) {
-                timeline.push({
-                  id: 'milestone-prod-done',
-                  org_id: org.id,
-                  user_id: null,
-                  user_email: 'Виробництво',
-                  action: 'production.done',
-                  entity_type: 'order',
-                  entity_id: order.id,
-                  metadata: {},
-                  created_at: order.production_completed_at,
-                });
-              }
-              timeline.sort(
-                (a, b) =>
-                  new Date(b.created_at).getTime() -
-                  new Date(a.created_at).getTime()
-              );
-
-              const labels: Record<string, string> = {
-                'order.created': 'Створено замовлення',
-                'order.updated': 'Оновлено позиції / дані',
-                'order.status_changed': 'Змінено етап',
-                'order.status_and_deduct': 'Змінено етап + списано склад',
-                'production.start': 'Взято у виробництво',
-                'production.pause': 'Пауза виробництва',
-                'production.resume': 'Відновлено виробництво',
-                'production.done': 'Виробництво завершено ✓',
-                'production.reopen': 'Повернуто у виробництво',
-                'packing.packed': 'Упаковано 📦',
-                'packing.shipped': 'Відправлено НП 🚚',
-              };
-
-              return (
-                <div className="mt-3 space-y-2.5">
-                  {timeline.map((log) => {
-                    const stageLabel =
-                      typeof log.metadata?.stage_name === 'string'
-                        ? ` → ${log.metadata.stage_name}`
-                        : '';
-                    return (
-                      <div
-                        key={log.id}
-                        className="border-l-2 border-indigo-200 pl-3 text-xs dark:border-indigo-500/30"
-                      >
-                        <p className="font-semibold text-slate-800 dark:text-slate-200">
-                          {(labels[log.action] || log.action) + stageLabel}
-                        </p>
-                        <p className="text-[11px] text-slate-400">
-                          {log.user_email || 'Система'} •{' '}
-                          {new Date(log.created_at).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' })}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })()}
-          </div>
-        </div>
+        <OrderSidebarPanels
+          orgId={org.id}
+          orgSlug={org.slug}
+          inputCls={inputCls}
+          order={order}
+          deadline={deadline}
+          savingDeadline={savingDeadline}
+          onQuickDeadline={handleQuickDeadline}
+          canCashflow={canCashflow}
+          totalAmount={totalAmount}
+          totalPaid={totalPaid}
+          remaining={remaining}
+          currencySymbol={currencySymbol}
+          paying={paying}
+          onRecordPayment={handleRecordPayment}
+          auditLogs={auditLogs}
+        />
       </div>
 
       {/* Stage Change Confirmation Modal */}
