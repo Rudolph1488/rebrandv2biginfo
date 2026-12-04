@@ -77,12 +77,12 @@ export default function ClientsClient({
       let qBuilder = supabase
         .from('clients')
         .select(
-          'id, org_id, contact_person, company_name, phone, email, np_city_name, np_warehouse_name, segment, created_at',
+          'id, org_id, contact_person, company_name, phone, email, np_city_name, np_warehouse_name, segment, client_type, edrpou, legal_address, iban, created_at',
           { count: 'exact' }
         )
         .eq('org_id', org.id)
         .or(
-          `contact_person.ilike.%${q}%,phone.ilike.%${q}%,company_name.ilike.%${q}%,email.ilike.%${q}%,segment.ilike.%${q}%`
+          `contact_person.ilike.%${q}%,phone.ilike.%${q}%,company_name.ilike.%${q}%,email.ilike.%${q}%,segment.ilike.%${q}%,edrpou.ilike.%${q}%`
         );
 
       if (initialSegment === '__empty__') {
@@ -107,8 +107,12 @@ export default function ClientsClient({
     return () => clearTimeout(timer);
   }, [search, org.id, initialSegment]);
 
+  const [clientType, setClientType] = useState<'b2c' | 'b2b'>('b2c');
   const [contactPerson, setContactPerson] = useState('');
   const [companyName, setCompanyName] = useState('');
+  const [edrpou, setEdrpou] = useState('');
+  const [legalAddress, setLegalAddress] = useState('');
+  const [iban, setIban] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [npCity, setNpCity] = useState('');
@@ -177,8 +181,12 @@ export default function ClientsClient({
 
     const payload = {
       org_id: org.id,
-      contact_person: contactPerson.trim(),
+      client_type: clientType,
+      contact_person: contactPerson.trim() || companyName.trim(),
       company_name: companyName.trim() || null,
+      edrpou: clientType === 'b2b' ? edrpou.trim() || null : null,
+      legal_address: clientType === 'b2b' ? legalAddress.trim() || null : null,
+      iban: clientType === 'b2b' ? iban.trim() || null : null,
       phone: phone.trim() || null,
       email: email.trim() || null,
       np_city_name: npCity.trim() || null,
@@ -358,13 +366,22 @@ export default function ClientsClient({
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                        {c.contact_person}
+                        {c.client_type === 'b2b' && c.company_name
+                          ? c.company_name
+                          : c.contact_person}
                       </p>
-                      {c.segment && (
-                        <span className="mt-0.5 inline-block rounded-md bg-indigo-500/12 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
-                          {c.segment}
-                        </span>
-                      )}
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                        {c.client_type === 'b2b' && (
+                          <span className="inline-block rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                            B2B{c.edrpou ? ` • ${c.edrpou}` : ''}
+                          </span>
+                        )}
+                        {c.segment && (
+                          <span className="inline-block rounded-md bg-indigo-500/12 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                            {c.segment}
+                          </span>
+                        )}
+                      </div>
                       {c.company_name && (
                         <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-medium text-slate-500 dark:text-slate-400">
                           <Building2 className="h-3 w-3 shrink-0" /> {c.company_name}
@@ -437,17 +454,30 @@ export default function ClientsClient({
                           </div>
                           <div>
                             <p className="font-semibold text-slate-900 dark:text-white">
-                              {c.contact_person}
+                              {c.client_type === 'b2b' && c.company_name
+                                ? c.company_name
+                                : c.contact_person}
+                              {c.client_type === 'b2b' && (
+                                <span className="ml-2 inline-block rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                                  B2B{c.edrpou ? ` • ${c.edrpou}` : ''}
+                                </span>
+                              )}
                               {c.segment && (
-                                <span className="ml-2 inline-block rounded-md bg-indigo-500/12 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                                <span className="ml-1.5 inline-block rounded-md bg-indigo-500/12 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
                                   {c.segment}
                                 </span>
                               )}
                             </p>
-                            {c.company_name && (
-                              <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                                <Building2 className="h-3 w-3" /> {c.company_name}
+                            {c.client_type === 'b2b' && c.company_name && c.contact_person !== c.company_name ? (
+                              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                Контакт: {c.contact_person}
                               </p>
+                            ) : (
+                              c.company_name && (
+                                <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                                  <Building2 className="h-3 w-3" /> {c.company_name}
+                                </p>
+                              )
                             )}
                           </div>
                         </div>
@@ -555,31 +585,122 @@ export default function ClientsClient({
             </div>
 
             <form onSubmit={handleCreate} className="space-y-3.5">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Контактна особа *
-                  </label>
-                  <input
-                    required
-                    value={contactPerson}
-                    onChange={(e) => setContactPerson(e.target.value)}
-                    placeholder="Іван Петренко"
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Компанія
-                  </label>
-                  <input
-                    value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
-                    placeholder="ТОВ Рога і Копита"
-                    className={inputCls}
-                  />
-                </div>
+              {/* B2C / B2B Switch */}
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-white/10">
+                <button
+                  type="button"
+                  onClick={() => setClientType('b2c')}
+                  className={`rounded-lg py-2 text-xs font-bold transition ${
+                    clientType === 'b2c'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-[#131722] dark:text-white'
+                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  Фізособа (B2C)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setClientType('b2b')}
+                  className={`rounded-lg py-2 text-xs font-bold transition ${
+                    clientType === 'b2b'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-[#131722] dark:text-white'
+                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  Компанія / ФОП (B2B)
+                </button>
               </div>
+
+              {clientType === 'b2b' ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Назва компанії / ГО / ФОП *
+                      </label>
+                      <input
+                        required
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        placeholder='ГО "ВІЛЬНІ КАЛУСЬКІ ЛЮДИ" або ТОВ ...'
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        ЄДРПОУ / ІПН
+                      </label>
+                      <input
+                        value={edrpou}
+                        onChange={(e) => setEdrpou(e.target.value)}
+                        placeholder="44043986"
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Контактна особа
+                      </label>
+                      <input
+                        value={contactPerson}
+                        onChange={(e) => setContactPerson(e.target.value)}
+                        placeholder="Марків Ольга"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        IBAN (необов’язково)
+                      </label>
+                      <input
+                        value={iban}
+                        onChange={(e) => setIban(e.target.value)}
+                        placeholder="UA..."
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Юридична адреса (необов’язково)
+                    </label>
+                    <input
+                      value={legalAddress}
+                      onChange={(e) => setLegalAddress(e.target.value)}
+                      placeholder="м. Київ, вул. ..."
+                      className={inputCls}
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      ПІБ / Контактна особа *
+                    </label>
+                    <input
+                      required
+                      value={contactPerson}
+                      onChange={(e) => setContactPerson(e.target.value)}
+                      placeholder="Іван Петренко"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Компанія (необов’язково)
+                    </label>
+                    <input
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="ТОВ Рога і Копита"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">

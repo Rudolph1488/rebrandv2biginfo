@@ -79,6 +79,10 @@ export interface ClientRecord {
   np_city_name: string | null;
   np_warehouse_name: string | null;
   segment?: string | null;
+  client_type?: 'b2c' | 'b2b' | string | null;
+  edrpou?: string | null;
+  legal_address?: string | null;
+  iban?: string | null;
   notes: string | null;
   created_at: string;
   updated_at?: string;

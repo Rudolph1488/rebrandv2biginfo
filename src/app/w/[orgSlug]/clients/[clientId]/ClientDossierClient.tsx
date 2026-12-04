@@ -55,8 +55,14 @@ export default function ClientDossierClient({
   const [deleting, setDeleting] = useState(false);
 
   // Full edit state
+  const [clientType, setClientType] = useState<'b2c' | 'b2b'>(
+    initialClient.client_type === 'b2b' ? 'b2b' : 'b2c'
+  );
   const [contactPerson, setContactPerson] = useState(initialClient.contact_person);
   const [companyName, setCompanyName] = useState(initialClient.company_name || '');
+  const [edrpou, setEdrpou] = useState(initialClient.edrpou || '');
+  const [legalAddress, setLegalAddress] = useState(initialClient.legal_address || '');
+  const [iban, setIban] = useState(initialClient.iban || '');
   const [phone, setPhone] = useState(initialClient.phone || '');
   const [email, setEmail] = useState(initialClient.email || '');
   const [tgUsername, setTgUsername] = useState(initialClient.telegram_username || '');
@@ -112,8 +118,12 @@ export default function ClientDossierClient({
     const { data, error } = await supabase
       .from('clients')
       .update({
-        contact_person: contactPerson.trim(),
+        client_type: clientType,
+        contact_person: contactPerson.trim() || companyName.trim(),
         company_name: companyName.trim() || null,
+        edrpou: clientType === 'b2b' ? edrpou.trim() || null : null,
+        legal_address: clientType === 'b2b' ? legalAddress.trim() || null : null,
+        iban: clientType === 'b2b' ? iban.trim() || null : null,
         phone: phone.trim() || null,
         email: email.trim() || null,
         telegram_username: tgUsername.trim() || null,
@@ -188,6 +198,11 @@ export default function ClientDossierClient({
                 {client.company_name && (
                   <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
                     <Building2 className="h-3.5 w-3.5" /> {client.company_name}
+                  </span>
+                )}
+                {client.client_type === 'b2b' && (
+                  <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                    B2B{client.edrpou ? ` • ЄДРПОУ ${client.edrpou}` : ''}
                   </span>
                 )}
                 {client.segment && (
@@ -519,7 +534,22 @@ export default function ClientDossierClient({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                Компанія
+                Тип клієнта
+              </label>
+              <select
+                value={clientType}
+                onChange={(e) =>
+                  setClientType(e.target.value === 'b2b' ? 'b2b' : 'b2c')
+                }
+                className={inputCls}
+              >
+                <option value="b2c">Фізособа (B2C)</option>
+                <option value="b2b">Компанія / ФОП (B2B)</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Компанія / Організація
               </label>
               <input
                 value={companyName}
@@ -527,6 +557,42 @@ export default function ClientDossierClient({
                 className={inputCls}
               />
             </div>
+            {clientType === 'b2b' && (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    ЄДРПОУ / ІПН
+                  </label>
+                  <input
+                    value={edrpou}
+                    onChange={(e) => setEdrpou(e.target.value)}
+                    placeholder="44043986"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    IBAN клієнта
+                  </label>
+                  <input
+                    value={iban}
+                    onChange={(e) => setIban(e.target.value)}
+                    placeholder="UA..."
+                    className={inputCls}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Юридична адреса
+                  </label>
+                  <input
+                    value={legalAddress}
+                    onChange={(e) => setLegalAddress(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+              </>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Група / Аудиторія (сегмент)

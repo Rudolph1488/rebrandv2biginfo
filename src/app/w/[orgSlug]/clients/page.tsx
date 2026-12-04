@@ -31,14 +31,14 @@ export default async function ClientsPage({
   let query = supabase
     .from('clients')
     .select(
-      'id, org_id, contact_person, company_name, phone, email, np_city_name, np_warehouse_name, segment, created_at',
+      'id, org_id, contact_person, company_name, phone, email, np_city_name, np_warehouse_name, segment, client_type, edrpou, legal_address, iban, created_at',
       { count: 'exact' }
     )
     .eq('org_id', org.id);
 
   if (cleanQ) {
     query = query.or(
-      `contact_person.ilike.%${cleanQ}%,phone.ilike.%${cleanQ}%,company_name.ilike.%${cleanQ}%,email.ilike.%${cleanQ}%,segment.ilike.%${cleanQ}%`
+      `contact_person.ilike.%${cleanQ}%,phone.ilike.%${cleanQ}%,company_name.ilike.%${cleanQ}%,email.ilike.%${cleanQ}%,segment.ilike.%${cleanQ}%,edrpou.ilike.%${cleanQ}%`
     );
   }
   if (cleanSegment === '__empty__') {

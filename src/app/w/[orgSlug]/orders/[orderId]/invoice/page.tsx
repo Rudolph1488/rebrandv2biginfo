@@ -23,7 +23,7 @@ export default async function OrderInvoicePage({
     supabase
       .from('orders')
       .select(
-        'id, order_number, total_amount, delivery_city, notes, created_at, client:clients(contact_person, company_name, phone, email)'
+        'id, order_number, total_amount, delivery_city, notes, created_at, client:clients(contact_person, company_name, edrpou, phone, email)'
       )
       .eq('org_id', org.id)
       .eq('id', orderId)

@@ -25,6 +25,7 @@ interface Props {
     client: {
       contact_person: string;
       company_name: string | null;
+      edrpou?: string | null;
       phone: string | null;
       email: string | null;
     } | null;
@@ -304,10 +305,13 @@ export default function InvoicePrintClient({
                 {order.client?.company_name ||
                   order.client?.contact_person ||
                   'Кінцевий споживач'}
+                {order.client?.edrpou ? ` (${order.client.edrpou})` : ''}
               </p>
-              {order.client?.company_name && order.client?.contact_person && (
-                <p>{order.client.contact_person}</p>
-              )}
+              {order.client?.company_name &&
+                order.client?.contact_person &&
+                order.client.contact_person !== order.client.company_name && (
+                  <p>{order.client.contact_person}</p>
+                )}
               {order.client?.phone && <p>Тел.: {order.client.phone}</p>}
             </div>
           </div>
