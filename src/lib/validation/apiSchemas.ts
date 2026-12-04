@@ -76,6 +76,136 @@ export const packingCompleteSchema = z.object({
   action: z.enum(['pack', 'ship']).default('pack'),
 });
 
+const incomingBrandingSchema = z.object({
+  method: z.enum(['dtf', 'embroidery', 'sublimation']),
+  print_zone_id: uuidStr.nullable().optional().default(null),
+  print_option_id: uuidStr.nullable().optional().default(null),
+  zone_name: z.string().trim().min(1).max(120),
+  width_cm: z.coerce.number().min(0).nullable().optional(),
+  height_cm: z.coerce.number().min(0).nullable().optional(),
+  roll_meters: z.coerce.number().min(0).nullable().optional(),
+  film_cost_total: z.coerce.number().min(0).optional(),
+  press_cost_total: z.coerce.number().min(0).optional(),
+  unit_cost: z.coerce.number().min(0),
+  unit_price: z.coerce.number().min(0),
+});
+
+export const createOrderSchema = z.object({
+  orgId: uuidStr,
+  statusId: uuidStr.nullable().optional().default(null),
+  clientId: uuidStr.nullable().optional().default(null),
+  warehouseId: uuidStr.nullable().optional().default(null),
+  sourceName: z.string().trim().max(120).optional(),
+  totalAmount: z.coerce.number().min(0),
+  totalCost: z.coerce.number().min(0),
+  ttn: z.string().trim().max(100).nullable().optional(),
+  deliveryCity: z.string().trim().max(200).nullable().optional(),
+  deliveryWarehouse: z.string().trim().max(300).nullable().optional(),
+  notes: z.string().trim().max(4000).nullable().optional(),
+  items: z
+    .array(
+      z.object({
+        product_id: uuidStr.nullable().optional().default(null),
+        name: z.string().trim().min(1, 'Вкажіть назву позиції').max(300),
+        qty: z.coerce.number().positive('Кількість має бути > 0'),
+        unit_price: z.coerce.number().min(0),
+        unit_cost: z.coerce.number().min(0),
+        attributes: z.record(z.string(), z.string()).optional().default({}),
+        branding_method: z
+          .enum(['none', 'dtf', 'embroidery', 'sublimation'])
+          .optional()
+          .default('none'),
+        mockup_url: z.string().trim().max(2000).nullable().optional().default(null),
+        brandings: z.array(incomingBrandingSchema).optional().default([]),
+      })
+    )
+    .min(1, 'Додайте хоча б одну позицію'),
+});
+
+export const communicationsLeadsSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('import'),
+    orgId: uuidStr,
+    campaignId: uuidStr,
+    category: z.string().trim().max(120).optional(),
+    rows: z
+      .array(
+        z.object({
+          company_name: z.string().trim().min(1).max(300),
+          contact_person: z.string().trim().max(200).optional(),
+          phone: z.string().trim().max(60).optional(),
+          address: z.string().trim().max(400).optional(),
+          city: z.string().trim().max(120).optional(),
+          website: z.string().trim().max(500).optional(),
+          notes: z.string().trim().max(2000).optional(),
+        })
+      )
+      .min(1, 'Немає рядків для імпорту'),
+  }),
+  z.object({
+    action: z.literal('import_from_clients'),
+    orgId: uuidStr,
+    campaignId: uuidStr,
+    segment: z.string().trim().max(120).nullable().optional(),
+    clientIds: z.array(uuidStr).optional(),
+  }),
+  z.object({
+    action: z.literal('distribute'),
+    orgId: uuidStr,
+    campaignId: uuidStr,
+    memberUserIds: z.array(uuidStr).min(1, 'Оберіть хоча б одного менеджера'),
+    limitPerManager: z.coerce.number().int().positive().nullable().optional(),
+  }),
+  z.object({
+    action: z.literal('update_outcome'),
+    orgId: uuidStr,
+    leadId: uuidStr,
+    status: z.enum([
+      'new',
+      'no_answer',
+      'callback',
+      'interested',
+      'rejected',
+      'converted',
+    ]),
+    notes: z.string().max(4000).nullable().optional(),
+    rejection_reason: z.string().max(300).nullable().optional(),
+    next_call_at: z.string().max(100).nullable().optional(),
+    contact_person: z.string().max(200).nullable().optional(),
+  }),
+]);
+
+export const settingsStatusesSchema = z.object({
+  orgId: uuidStr,
+  statuses: z
+    .array(
+      z.object({
+        id: uuidStr.optional(),
+        name: z.string().trim().min(1, 'Назва етапу обовʼязкова').max(120),
+        color: z.string().trim().max(32),
+        is_final: z.boolean(),
+      })
+    )
+    .min(1, 'Потрібен хоча б 1 етап'),
+  removedIds: z.array(uuidStr).optional(),
+});
+
+export const novaposhtaActionSchema = z.object({
+  orgId: uuidStr,
+  action: z.enum(['cities', 'warehouses', 'create_ttn']),
+  cityName: z.string().trim().max(120).optional(),
+  cityRef: z.string().trim().max(120).optional(),
+  searchString: z.string().trim().max(120).optional(),
+  orderId: uuidStr.optional(),
+  recipientCityRef: z.string().trim().max(120).optional(),
+  recipientWarehouseRef: z.string().trim().max(120).optional(),
+  recipientPhone: z.string().trim().max(60).optional(),
+  recipientName: z.string().trim().max(200).optional(),
+  weight: z.string().trim().max(32).optional(),
+  cost: z.string().trim().max(32).optional(),
+  description: z.string().trim().max(300).optional(),
+});
+
 export async function parseJsonBody<T>(
   request: Request,
   schema: z.ZodType<T>

@@ -2,16 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { normalizePhoneDigits } from '@/lib/phone';
-
-interface ImportLeadInput {
-  company_name: string;
-  contact_person?: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  website?: string;
-  notes?: string;
-}
+import { communicationsLeadsSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -20,44 +11,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as
-      | {
-        action: 'import';
-        orgId: string;
-        campaignId: string;
-        category?: string;
-        rows: ImportLeadInput[];
-      }
-      | {
-        action: 'import_from_clients';
-        orgId: string;
-        campaignId: string;
-        segment?: string | null;
-        clientIds?: string[];
-      }
-      | {
-        action: 'distribute';
-        orgId: string;
-        campaignId: string;
-        memberUserIds: string[];
-        limitPerManager?: number | null;
-      }
-      | {
-        action: 'update_outcome';
-        orgId: string;
-        leadId: string;
-        status:
-        | 'new'
-        | 'no_answer'
-        | 'callback'
-        | 'interested'
-        | 'rejected'
-        | 'converted';
-        notes?: string | null;
-        rejection_reason?: string | null;
-        next_call_at?: string | null;
-        contact_person?: string | null;
-      };
+    const parsed = await parseJsonBody(request, communicationsLeadsSchema);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
 
     const { orgId } = body;
     const membership = ctx.memberships.find((m) => m.org_id === orgId);

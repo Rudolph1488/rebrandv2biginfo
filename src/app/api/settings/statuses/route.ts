@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
+import { parseJsonBody, settingsStatusesSchema } from '@/lib/validation/apiSchemas';
 
 interface IncomingStage {
   id?: string;
@@ -17,11 +18,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { orgId, statuses, removedIds } = (await request.json()) as {
-      orgId: string;
-      statuses: IncomingStage[];
-      removedIds?: string[];
-    };
+    const parsed = await parseJsonBody(request, settingsStatusesSchema);
+    if (!parsed.ok) return parsed.response;
+    const { orgId, statuses, removedIds } = parsed.data;
 
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
     const hasAccess =

@@ -1,12 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   BarChart3,
   Download,
   Factory,
-  Layers,
   Loader2,
   PhoneCall,
   ShoppingBag,
@@ -15,140 +13,15 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { Organization } from '@/types/crm';
-
-type PeriodPreset =
-  | '7d'
-  | '14d'
-  | '30d'
-  | 'this_month'
-  | 'last_month'
-  | '90d'
-  | '365d'
-  | 'all'
-  | 'custom';
-
-type ReportTab = 'finance' | 'clients' | 'products' | 'pipeline' | 'comms';
-
-interface FinanceReport {
-  tab: 'finance';
-  ordersCount: number;
-  revenue: number;
-  cost: number | null;
-  grossMargin: number | null;
-  marginPct: number | null;
-  avgCheck: number;
-  receivables: number;
-  cashIn: number;
-  cashOut: number;
-  netProfit: number | null;
-  cancelledCount: number;
-  cancelledSum: number;
-  sources: Array<{
-    source: string;
-    count: number;
-    revenue: number;
-    margin: number | null;
-  }>;
-  expenses: Array<{ category: string; amount: number }>;
-  dailySeries: Array<{
-    date: string;
-    label: string;
-    revenue: number;
-    margin: number;
-    count: number;
-  }>;
-}
-
-interface ClientsReport {
-  tab: 'clients';
-  totalClients: number;
-  newClientsCount: number;
-  repeatClientsCount: number;
-  segments: Array<{
-    segment: string;
-    clientsTotal: number;
-    repeatClients: number;
-    ordersCount: number;
-    revenue: number;
-    avgCheck: number;
-    margin: number | null;
-    debt: number;
-  }>;
-  topClients: Array<{
-    id: string;
-    name: string;
-    segment: string | null;
-    ordersCount: number;
-    revenue: number;
-    margin: number | null;
-    debt: number;
-  }>;
-}
-
-interface ProductsReport {
-  tab: 'products';
-  totalItemRev: number;
-  brandings: Array<{
-    method: string;
-    qty: number;
-    revenue: number;
-    margin: number | null;
-  }>;
-  topProducts: Array<{
-    name: string;
-    category: string;
-    qty: number;
-    ordersCount: number;
-    revenue: number;
-    sharePct: number;
-    cost: number | null;
-    margin: number | null;
-  }>;
-}
-
-interface PipelineReport {
-  tab: 'pipeline';
-  byStatus: Array<{
-    id: string;
-    name: string;
-    color: string;
-    count: number;
-    sum: number;
-  }>;
-  prodPending: number;
-  prodInProgress: number;
-  prodDone: number;
-  overdue: number;
-  avgProdHours: number | null;
-}
-
-interface CommsReport {
-  tab: 'comms';
-  totalLeads: number;
-  categories: Array<{
-    category: string;
-    total: number;
-    processed: number;
-    interested: number;
-    converted: number;
-  }>;
-  managers: Array<{
-    userId: string;
-    name: string;
-    assigned: number;
-    called: number;
-    interested: number;
-    converted: number;
-    conv: number;
-  }>;
-}
-
-type AnyReport =
-  | FinanceReport
-  | ClientsReport
-  | ProductsReport
-  | PipelineReport
-  | CommsReport;
+import { ClientsSegmentsTab } from './components/ClientsSegmentsTab';
+import { ProductsBrandingTab } from './components/ProductsBrandingTab';
+import { PipelineProductionTab } from './components/PipelineProductionTab';
+import { CommunicationsManagersTab } from './components/CommunicationsManagersTab';
+import type {
+  AnyReport,
+  PeriodPreset,
+  ReportTab,
+} from './components/types';
 
 function toDateInput(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -736,408 +609,31 @@ export default function ReportsClient({
 
       {/* TAB 2: CLIENTS & AUDIENCE SEGMENTS */}
       {clientsRep && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="ios-glass rounded-[22px] p-4">
-              <p className="text-[10px] font-bold uppercase text-slate-400">
-                Усього клієнтів у базі
-              </p>
-              <p className="mt-1 font-mono text-2xl font-black text-slate-900 dark:text-white">
-                {clientsRep.totalClients}
-              </p>
-            </div>
-            <div className="ios-glass rounded-[22px] p-4">
-              <p className="text-[10px] font-bold uppercase text-slate-400">
-                Нові покупці (період)
-              </p>
-              <p className="mt-1 font-mono text-2xl font-black text-indigo-600 dark:text-indigo-400">
-                {clientsRep.newClientsCount}
-              </p>
-            </div>
-            <div className="ios-glass rounded-[22px] p-4">
-              <p className="text-[10px] font-bold uppercase text-slate-400">
-                Повторні покупці
-              </p>
-              <p className="mt-1 font-mono text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                {clientsRep.repeatClientsCount}
-              </p>
-            </div>
-            <div className="ios-glass rounded-[22px] p-4">
-              <p className="text-[10px] font-bold uppercase text-slate-400">
-                Аудиторій / Груп
-              </p>
-              <p className="mt-1 font-mono text-2xl font-black text-slate-900 dark:text-white">
-                {availableSegments.length}
-              </p>
-            </div>
-          </div>
-
-          <div className="ios-glass overflow-hidden rounded-[26px] p-5">
-            <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-              Аналітика по групах / аудиторіях клієнтів
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-[10px] font-bold uppercase text-slate-400 dark:border-white/10">
-                    <th className="py-2 pr-3">Група / Аудиторія</th>
-                    <th className="py-2 px-2 text-right">Клієнтів</th>
-                    <th className="py-2 px-2 text-right">Повторних</th>
-                    <th className="py-2 px-2 text-right">Замовлень</th>
-                    <th className="py-2 px-2 text-right">Виручка</th>
-                    <th className="py-2 px-2 text-right">Сер. чек</th>
-                    {canViewCost && <th className="py-2 px-2 text-right">Маржа</th>}
-                    <th className="py-2 pl-2 text-right">Борг</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {clientsRep.segments.map((s) => (
-                    <tr key={s.segment}>
-                      <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
-                        {s.segment}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono">{s.clientsTotal}</td>
-                      <td className="py-2.5 px-2 text-right font-mono text-indigo-600 dark:text-indigo-400">
-                        {s.repeatClients}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono">{s.ordersCount}</td>
-                      <td className="py-2.5 px-2 text-right font-mono font-bold">
-                        {fmt(s.revenue)} {currency}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono">
-                        {fmt(s.avgCheck)} {currency}
-                      </td>
-                      {canViewCost && (
-                        <td className="py-2.5 px-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                          {fmt(s.margin ?? 0)} {currency}
-                        </td>
-                      )}
-                      <td className="py-2.5 pl-2 text-right font-mono text-amber-600 dark:text-amber-400">
-                        {fmt(s.debt)} {currency}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="ios-glass overflow-hidden rounded-[26px] p-5">
-            <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-              Топ-30 клієнтів за виручкою
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-[10px] font-bold uppercase text-slate-400 dark:border-white/10">
-                    <th className="py-2 pr-3">Клієнт</th>
-                    <th className="py-2 px-2">Група</th>
-                    <th className="py-2 px-2 text-right">Замовл.</th>
-                    <th className="py-2 px-2 text-right">Виручка</th>
-                    {canViewCost && <th className="py-2 px-2 text-right">Маржа</th>}
-                    <th className="py-2 pl-2 text-right">Дебіторка</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {clientsRep.topClients.map((row) => (
-                    <tr key={row.id}>
-                      <td className="py-2.5 pr-3">
-                        <Link
-                          href={`/w/${org.slug}/clients/${row.id}`}
-                          className="font-bold text-indigo-600 hover:underline dark:text-indigo-400"
-                        >
-                          {row.name}
-                        </Link>
-                      </td>
-                      <td className="py-2.5 px-2 text-slate-500">
-                        {row.segment || '—'}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono">{row.ordersCount}</td>
-                      <td className="py-2.5 px-2 text-right font-mono font-bold">
-                        {fmt(row.revenue)} {currency}
-                      </td>
-                      {canViewCost && (
-                        <td className="py-2.5 px-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                          {fmt(row.margin ?? 0)} {currency}
-                        </td>
-                      )}
-                      <td className="py-2.5 pl-2 text-right font-mono text-amber-600">
-                        {row.debt > 0 ? `${fmt(row.debt)} ${currency}` : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <ClientsSegmentsTab
+          report={clientsRep}
+          orgSlug={org.slug}
+          currency={currency}
+          canViewCost={canViewCost}
+          availableSegmentsCount={availableSegments.length}
+        />
       )}
 
       {/* TAB 3: PRODUCTS & BRANDING */}
       {productsRep && (
-        <div className="space-y-5">
-          <div className="ios-glass overflow-hidden rounded-[26px] p-5">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
-              <Layers className="h-4 w-4 text-indigo-500" />
-              Розбивка за типом нанесення / брендування
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {productsRep.brandings.map((b) => (
-                <div
-                  key={b.method}
-                  className="rounded-2xl border border-white/70 bg-white/60 p-3.5 dark:border-white/10 dark:bg-white/5"
-                >
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {b.method}
-                  </p>
-                  <p className="mt-1 font-mono text-lg font-black text-indigo-600 dark:text-indigo-400">
-                    {fmt(b.revenue)} {currency}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    {b.qty} шт
-                    {canViewCost && b.margin !== null
-                      ? ` • маржа ${fmt(b.margin)} ${currency}`
-                      : ''}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="ios-glass overflow-hidden rounded-[26px] p-5">
-            <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-              ABC-аналіз товарів і позицій (Топ-40)
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-[10px] font-bold uppercase text-slate-400 dark:border-white/10">
-                    <th className="py-2 pr-3">Товар / Позиція</th>
-                    <th className="py-2 px-2">Категорія</th>
-                    <th className="py-2 px-2 text-right">Шт</th>
-                    <th className="py-2 px-2 text-right">Замовл.</th>
-                    <th className="py-2 px-2 text-right">Виручка</th>
-                    <th className="py-2 px-2 text-right">Частка %</th>
-                    {canViewCost && (
-                      <>
-                        <th className="py-2 px-2 text-right">Собів.</th>
-                        <th className="py-2 pl-2 text-right">Маржа</th>
-                      </>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {productsRep.topProducts.map((p) => (
-                    <tr key={`${p.name}-${p.category}`}>
-                      <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
-                        {p.name}
-                      </td>
-                      <td className="py-2.5 px-2 text-slate-500">{p.category}</td>
-                      <td className="py-2.5 px-2 text-right font-mono">{p.qty}</td>
-                      <td className="py-2.5 px-2 text-right font-mono">{p.ordersCount}</td>
-                      <td className="py-2.5 px-2 text-right font-mono font-bold">
-                        {fmt(p.revenue)} {currency}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono text-indigo-600 dark:text-indigo-400">
-                        {p.sharePct}%
-                      </td>
-                      {canViewCost && (
-                        <>
-                          <td className="py-2.5 px-2 text-right font-mono">
-                            {fmt(p.cost ?? 0)} {currency}
-                          </td>
-                          <td className="py-2.5 pl-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            {fmt(p.margin ?? 0)} {currency}
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <ProductsBrandingTab
+          report={productsRep}
+          currency={currency}
+          canViewCost={canViewCost}
+        />
       )}
 
       {/* TAB 4: PIPELINE & PRODUCTION */}
       {pipelineRep && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="ios-glass rounded-[22px] p-4">
-              <p className="text-[10px] font-bold uppercase text-slate-400">
-                Очікують виробництва
-              </p>
-              <p className="mt-1 font-mono text-2xl font-black text-amber-600">
-                {pipelineRep.prodPending}
-              </p>
-            </div>
-            <div className="ios-glass rounded-[22px] p-4">
-              <p className="text-[10px] font-bold uppercase text-slate-400">
-                У роботі в цеху
-              </p>
-              <p className="mt-1 font-mono text-2xl font-black text-indigo-600">
-                {pipelineRep.prodInProgress}
-              </p>
-            </div>
-            <div className="ios-glass rounded-[22px] p-4">
-              <p className="text-[10px] font-bold uppercase text-slate-400">
-                Вироблено
-              </p>
-              <p className="mt-1 font-mono text-2xl font-black text-emerald-600">
-                {pipelineRep.prodDone}
-              </p>
-            </div>
-            <div className="ios-glass rounded-[22px] p-4">
-              <p className="text-[10px] font-bold uppercase text-slate-400">
-                Прострочені дедлайни
-              </p>
-              <p className="mt-1 font-mono text-2xl font-black text-rose-600">
-                {pipelineRep.overdue}
-              </p>
-            </div>
-            <div className="ios-glass rounded-[22px] p-4">
-              <p className="text-[10px] font-bold uppercase text-slate-400">
-                Сер. час виробництва
-              </p>
-              <p className="mt-1 font-mono text-2xl font-black text-slate-900 dark:text-white">
-                {pipelineRep.avgProdHours !== null
-                  ? `${pipelineRep.avgProdHours.toFixed(1)} год`
-                  : '—'}
-              </p>
-            </div>
-          </div>
-
-          <div className="ios-glass overflow-hidden rounded-[26px] p-5">
-            <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-              Воронка по етапах замовлень
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-[10px] font-bold uppercase text-slate-400 dark:border-white/10">
-                    <th className="py-2 pr-3">Етап</th>
-                    <th className="py-2 px-3 text-right">Кількість замовлень</th>
-                    <th className="py-2 pl-3 text-right">Сума</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {pipelineRep.byStatus.map((row) => (
-                    <tr key={row.id}>
-                      <td className="py-2.5 pr-3">
-                        <span className="inline-flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: row.color }}
-                          />
-                          {row.name}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold">
-                        {row.count}
-                      </td>
-                      <td className="py-2.5 pl-3 text-right font-mono font-bold">
-                        {fmt(row.sum)} {currency}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <PipelineProductionTab report={pipelineRep} currency={currency} />
       )}
 
       {/* TAB 5: COMMUNICATIONS & MANAGERS */}
-      {commsRep && (
-        <div className="space-y-5">
-          <div className="ios-glass overflow-hidden rounded-[26px] p-5">
-            <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-              Конверсія обдзвонів по категоріях / нішах ({commsRep.totalLeads} лідів)
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-[10px] font-bold uppercase text-slate-400 dark:border-white/10">
-                    <th className="py-2 pr-3">Категорія / Ніша</th>
-                    <th className="py-2 px-2 text-right">Усього</th>
-                    <th className="py-2 px-2 text-right">Опрацьовано</th>
-                    <th className="py-2 px-2 text-right">Цікавить / КП</th>
-                    <th className="py-2 px-2 text-right">Клієнти</th>
-                    <th className="py-2 pl-2 text-right">Конверсія %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {commsRep.categories.map((c) => {
-                    const conv =
-                      c.processed > 0
-                        ? Math.round(((c.interested + c.converted) / c.processed) * 100)
-                        : 0;
-                    return (
-                      <tr key={c.category}>
-                        <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
-                          {c.category}
-                        </td>
-                        <td className="py-2.5 px-2 text-right font-mono">{c.total}</td>
-                        <td className="py-2.5 px-2 text-right font-mono">{c.processed}</td>
-                        <td className="py-2.5 px-2 text-right font-mono text-emerald-600">
-                          {c.interested}
-                        </td>
-                        <td className="py-2.5 px-2 text-right font-mono font-bold text-emerald-700">
-                          {c.converted}
-                        </td>
-                        <td className="py-2.5 pl-2 text-right font-mono font-black">
-                          {conv}%
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="ios-glass overflow-hidden rounded-[26px] p-5">
-            <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-              Ефективність менеджерів (дзвінки)
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-[10px] font-bold uppercase text-slate-400 dark:border-white/10">
-                    <th className="py-2 pr-3">Менеджер</th>
-                    <th className="py-2 px-2 text-right">Призначено</th>
-                    <th className="py-2 px-2 text-right">Опрацьовано</th>
-                    <th className="py-2 px-2 text-right">Цікавить / КП</th>
-                    <th className="py-2 px-2 text-right">Клієнти</th>
-                    <th className="py-2 pl-2 text-right">Конверсія %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {commsRep.managers.map((m) => (
-                    <tr key={m.userId}>
-                      <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">
-                        {m.name}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono">{m.assigned}</td>
-                      <td className="py-2.5 px-2 text-right font-mono">{m.called}</td>
-                      <td className="py-2.5 px-2 text-right font-mono text-emerald-600">
-                        {m.interested}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono font-bold text-emerald-700">
-                        {m.converted}
-                      </td>
-                      <td className="py-2.5 pl-2 text-right font-mono font-black">
-                        {m.conv}%
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
+      {commsRep && <CommunicationsManagersTab report={commsRep} />}
     </div>
   );
 }

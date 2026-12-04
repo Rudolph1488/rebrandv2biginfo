@@ -2,32 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
-
-interface IncomingBranding {
-  method: 'dtf' | 'embroidery' | 'sublimation';
-  print_zone_id: string | null;
-  print_option_id: string | null;
-  zone_name: string;
-  width_cm?: number | null;
-  height_cm?: number | null;
-  roll_meters?: number | null;
-  film_cost_total?: number;
-  press_cost_total?: number;
-  unit_cost: number;
-  unit_price: number;
-}
-
-interface IncomingOrderItem {
-  product_id: string | null;
-  name: string;
-  qty: number;
-  unit_price: number;
-  unit_cost: number;
-  attributes: Record<string, string>;
-  branding_method: 'none' | 'dtf' | 'embroidery' | 'sublimation';
-  mockup_url: string | null;
-  brandings: IncomingBranding[];
-}
+import { createOrderSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -36,20 +11,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as {
-      orgId: string;
-      statusId: string | null;
-      clientId: string | null;
-      warehouseId: string | null;
-      sourceName?: string;
-      totalAmount: number;
-      totalCost: number;
-      ttn?: string | null;
-      deliveryCity?: string | null;
-      deliveryWarehouse?: string | null;
-      notes?: string | null;
-      items: IncomingOrderItem[];
-    };
+    const parsed = await parseJsonBody(request, createOrderSchema);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
 
     const membership = ctx.memberships.find((m) => m.org_id === body.orgId);
     const hasAccess =

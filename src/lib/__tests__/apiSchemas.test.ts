@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  communicationsLeadsSchema,
+  createOrderSchema,
   inviteAcceptSchema,
+  novaposhtaActionSchema,
   orderStatusSchema,
   packingCompleteSchema,
   parseJsonBody,
   placesSearchSchema,
   productionStatusSchema,
+  settingsStatusesSchema,
   warehouseMovementSchema,
   warehouseSupplySchema,
 } from '../validation/apiSchemas';
@@ -122,6 +126,41 @@ describe('apiSchemas', () => {
         orgId: VALID_UUID,
         orderId: VALID_UUID,
         action: 'ship',
+      }).success
+    ).toBe(true);
+  });
+
+  it('validates createOrder, communicationsLeads, settingsStatuses and novaposhta schemas', () => {
+    expect(
+      createOrderSchema.safeParse({
+        orgId: VALID_UUID,
+        totalAmount: 1000,
+        totalCost: 400,
+        items: [{ name: 'Футболка', qty: 2, unit_price: 500, unit_cost: 200 }],
+      }).success
+    ).toBe(true);
+
+    expect(
+      communicationsLeadsSchema.safeParse({
+        action: 'distribute',
+        orgId: VALID_UUID,
+        campaignId: VALID_UUID,
+        memberUserIds: [VALID_UUID],
+      }).success
+    ).toBe(true);
+
+    expect(
+      settingsStatusesSchema.safeParse({
+        orgId: VALID_UUID,
+        statuses: [{ name: 'Нове', color: '#6366f1', is_final: false }],
+      }).success
+    ).toBe(true);
+
+    expect(
+      novaposhtaActionSchema.safeParse({
+        orgId: VALID_UUID,
+        action: 'cities',
+        cityName: 'Київ',
       }).success
     ).toBe(true);
   });

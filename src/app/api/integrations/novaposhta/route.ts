@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { novaposhtaActionSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
 
 const NP_URL = 'https://api.novaposhta.ua/v2.0/json/';
 
@@ -25,14 +26,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
-    const { orgId, action, cityName, cityRef, searchString } = body as {
-      orgId: string;
-      action: 'cities' | 'warehouses' | 'create_ttn';
-      cityName?: string;
-      cityRef?: string;
-      searchString?: string;
-    };
+    const parsed = await parseJsonBody(request, novaposhtaActionSchema);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
+    const { orgId, action, cityName, cityRef, searchString } = body;
 
     const isMember = ctx.memberships.some((m) => m.org_id === orgId);
     if (!isMember && !ctx.profile?.is_super_admin) {
@@ -80,20 +77,11 @@ export async function POST(request: Request) {
         recipientCityRef,
         recipientWarehouseRef,
         recipientPhone,
-        recipientName,
+        recipientName = '',
         weight = '1',
         cost = '500',
         description = 'Товари',
-      } = body as {
-        orderId: string;
-        recipientCityRef: string;
-        recipientWarehouseRef: string;
-        recipientPhone: string;
-        recipientName: string;
-        weight?: string;
-        cost?: string;
-        description?: string;
-      };
+      } = body;
 
       if (!recipientCityRef || !recipientWarehouseRef || !recipientPhone) {
         return NextResponse.json(
