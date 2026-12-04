@@ -11,6 +11,9 @@ import {
   extractMockupUrls,
 } from '@/lib/mockups';
 import { recordClientAuditLog } from '@/lib/clientAudit';
+import { StageConfirmModal } from './components/StageConfirmModal';
+import { DeleteOrderModal } from './components/DeleteOrderModal';
+import { InvoiceChoiceModal } from './components/InvoiceChoiceModal';
 import type {
   AuditLogRecord,
   BrandingMethod,
@@ -34,7 +37,6 @@ import {
   User,
   Phone,
   Printer,
-  Download,
   Truck,
   Wallet,
   CheckCircle2,
@@ -2354,265 +2356,40 @@ export default function OrderDetailClient({
       </div>
 
       {/* Stage Change Confirmation Modal */}
-      {pendingStage && (() => {
-        const currentStage = statuses.find((s) => s.id === statusId);
-        const isCancelTarget = /скасов/i.test(pendingStage.name);
-        const isFinalOrDoneTarget =
-          Boolean(pendingStage.is_final) ||
-          /виконан|отриман|завершен/i.test(pendingStage.name);
-        const hasAnyMockup = items.some(
+      <StageConfirmModal
+        pendingStage={pendingStage}
+        statuses={statuses}
+        statusId={statusId}
+        orderNumber={order.order_number}
+        hasAnyMockup={items.some(
           (i) => i.mockupUrls.length > 0 || Boolean(i.mockupUrl.trim())
-        );
-        const needsMockup =
-          pendingStage.position > 0 &&
-          !isCancelTarget &&
-          !isFinalOrDoneTarget &&
-          !hasAnyMockup;
-        const needsDeadline =
-          pendingStage.position > 0 && !isCancelTarget && !deadline;
-        const canConfirm =
-          !needsMockup && (!needsDeadline || Boolean(modalDeadline.trim()));
-
-        const addDaysStr = (days: number) => {
-          const d = new Date();
-          d.setDate(d.getDate() + days);
-          return d.toISOString().slice(0, 10);
-        };
-
-        return (
-          <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
-            onClick={() => !changingStage && setPendingStage(null)}
-          >
-            <div
-              className="w-full max-w-md rounded-t-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#131722] sm:rounded-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Підтвердити зміну етапу?
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Ви дійсно підтверджуєте переведення замовлення{' '}
-                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                      #{order.order_number}
-                    </span>{' '}
-                    на етап{' '}
-                    <strong className="text-slate-900 dark:text-white">
-                      «{pendingStage.name}»
-                    </strong>
-                    ?
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={changingStage}
-                  onClick={() => setPendingStage(null)}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-4 flex items-center justify-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
-                <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{
-                      backgroundColor: currentStage?.color || '#94a3b8',
-                    }}
-                  />
-                  {currentStage?.name || 'Поточний'}
-                </span>
-                <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                <span className="inline-flex items-center gap-1.5 text-slate-900 dark:text-white">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{
-                      backgroundColor:
-                        pendingStage.color || org.primary_color,
-                    }}
-                  />
-                  {pendingStage.name}
-                </span>
-              </div>
-
-              {needsMockup && (
-                <div className="mt-3 rounded-xl border border-red-200 bg-red-50/90 p-3 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
-                  Для переходу в «{pendingStage.name}» спочатку прикріпіть хоча б
-                  один макет у блоці «Макети до замовлення».
-                </div>
-              )}
-
-              {needsDeadline && (
-                <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
-                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
-                    Для переходу в «{pendingStage.name}» вкажіть дедлайн
-                    відвантаження:
-                  </p>
-                  <input
-                    type="date"
-                    value={modalDeadline}
-                    onChange={(e) => setModalDeadline(e.target.value)}
-                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none dark:border-amber-500/30 dark:bg-[#131722] dark:text-white"
-                  />
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      { label: 'Сьогодні', days: 0 },
-                      { label: 'Завтра', days: 1 },
-                      { label: '+3 дні', days: 3 },
-                    ].map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => setModalDeadline(addDaysStr(preset.days))}
-                        className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-white/5 dark:text-amber-300"
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-5 flex justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={changingStage}
-                  onClick={() => setPendingStage(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                >
-                  Скасувати
-                </button>
-                <button
-                  type="button"
-                  disabled={changingStage || !canConfirm}
-                  onClick={() =>
-                    handleStatusChange(
-                      pendingStage.id,
-                      needsDeadline ? modalDeadline : undefined
-                    )
-                  }
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${isCancelTarget ? 'bg-red-600 hover:bg-red-700' : ''
-                    }`}
-                  style={
-                    isCancelTarget
-                      ? undefined
-                      : {
-                        backgroundColor:
-                          pendingStage.color || org.primary_color,
-                      }
-                  }
-                >
-                  {changingStage ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Check className="h-3.5 w-3.5" />
-                  )}
-                  Підтвердити
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+        )}
+        deadline={deadline}
+        modalDeadline={modalDeadline}
+        onChangeDeadline={setModalDeadline}
+        changingStage={changingStage}
+        primaryColor={org.primary_color}
+        onClose={() => setPendingStage(null)}
+        onConfirm={handleStatusChange}
+      />
 
       {/* Delete Order In-App Modal */}
-      {deleteModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
-          onClick={() => !deletingOrder && setDeleteModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-t-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#131722] sm:rounded-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              Видалити замовлення #{order.order_number}?
-            </h3>
-            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-              Усі позиції та історія замовлення будуть видалені. Цю дію
-              неможливо скасувати.
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={deletingOrder}
-                onClick={() => setDeleteModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-              >
-                Скасувати
-              </button>
-              <button
-                type="button"
-                disabled={deletingOrder}
-                onClick={handleDeleteOrder}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {deletingOrder && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                )}
-                Видалити
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DeleteOrderModal
+        open={deleteModalOpen}
+        orderNumber={order.order_number}
+        deletingOrder={deletingOrder}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={handleDeleteOrder}
+      />
 
-      {invoiceChoiceOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-          onClick={() => setInvoiceChoiceOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm space-y-3 rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#0d1017] sm:rounded-3xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Рахунок-фактура #{order.order_number}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setInvoiceChoiceOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Оберіть дію — завантажити PDF на телефон/ПК чи одразу відкрити друк:
-            </p>
-            <div className="space-y-2 pt-1">
-              <Link
-                href={`/w/${org.slug}/orders/${order.id}/invoice?action=download`}
-                onClick={() => setInvoiceChoiceOpen(false)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
-              >
-                <Download className="h-4 w-4" />
-                Завантажити PDF
-              </Link>
-              <Link
-                href={`/w/${org.slug}/orders/${order.id}/invoice?action=print`}
-                onClick={() => setInvoiceChoiceOpen(false)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold text-white shadow-sm hover:brightness-110"
-                style={{ backgroundColor: org.primary_color }}
-              >
-                <Printer className="h-4 w-4" />
-                Друкувати
-              </Link>
-              <Link
-                href={`/w/${org.slug}/orders/${order.id}/invoice`}
-                onClick={() => setInvoiceChoiceOpen(false)}
-                className="flex w-full items-center justify-center rounded-2xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
-              >
-                Переглянути / Скопіювати реквізити
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
+      <InvoiceChoiceModal
+        open={invoiceChoiceOpen}
+        orgSlug={org.slug}
+        primaryColor={org.primary_color}
+        orderId={order.id}
+        orderNumber={order.order_number}
+        onClose={() => setInvoiceChoiceOpen(false)}
+      />
     </div>
   );
 }
