@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
+import { parseJsonBody, warehouseMovementSchema } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -10,6 +11,8 @@ export async function POST(request: Request) {
   }
 
   try {
+    const parsed = await parseJsonBody(request, warehouseMovementSchema);
+    if (!parsed.ok) return parsed.response;
     const {
       orgId,
       type,
@@ -19,16 +22,7 @@ export async function POST(request: Request) {
       quantity,
       unitCost,
       comment,
-    } = (await request.json()) as {
-      orgId: string;
-      type: 'receipt' | 'write_off' | 'transfer' | 'adjustment';
-      warehouseId: string;
-      targetWarehouseId?: string | null;
-      productId: string;
-      quantity: number;
-      unitCost?: number;
-      comment?: string;
-    };
+    } = parsed.data;
 
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
     const hasAccess =
@@ -41,13 +35,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const qty = Number(quantity);
-    if (!warehouseId || !productId || !qty || qty <= 0) {
-      return NextResponse.json(
-        { error: 'Вкажіть склад, товар та коректну кількість (> 0)' },
-        { status: 400 }
-      );
-    }
+    const qty = quantity;
 
     if (type === 'transfer' && (!targetWarehouseId || targetWarehouseId === warehouseId)) {
       return NextResponse.json(

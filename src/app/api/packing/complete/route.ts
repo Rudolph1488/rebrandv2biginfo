@@ -3,6 +3,7 @@ import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
 import { sendOrgPushNotification } from '@/lib/push';
+import { packingCompleteSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -11,11 +12,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { orgId, orderId, action = 'pack' } = (await request.json()) as {
-      orgId: string;
-      orderId: string;
-      action?: 'pack' | 'ship';
-    };
+    const parsed = await parseJsonBody(request, packingCompleteSchema);
+    if (!parsed.ok) return parsed.response;
+    const { orgId, orderId, action } = parsed.data;
 
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
     const hasAccess =

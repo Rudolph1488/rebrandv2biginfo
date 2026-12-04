@@ -2,12 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
-
-interface SupplyItemInput {
-  productId: string;
-  quantity: number;
-  unitCost: number;
-}
+import { parseJsonBody, warehouseSupplySchema } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -16,6 +11,8 @@ export async function POST(request: Request) {
   }
 
   try {
+    const parsed = await parseJsonBody(request, warehouseSupplySchema);
+    if (!parsed.ok) return parsed.response;
     const {
       orgId,
       warehouseId,
@@ -24,15 +21,7 @@ export async function POST(request: Request) {
       comment,
       recordCashflow,
       items,
-    } = (await request.json()) as {
-      orgId: string;
-      warehouseId: string;
-      supplierName: string;
-      invoiceNumber?: string;
-      comment?: string;
-      recordCashflow?: boolean;
-      items: SupplyItemInput[];
-    };
+    } = parsed.data;
 
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
     const hasAccess =
@@ -45,16 +34,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const validItems = (items || []).filter(
-      (i) => i.productId && Number(i.quantity) > 0
-    );
-
-    if (!warehouseId || !supplierName?.trim() || validItems.length === 0) {
-      return NextResponse.json(
-        { error: 'Оберіть склад, вкажіть постачальника та додайте хоча б 1 товар' },
-        { status: 400 }
-      );
-    }
+    const validItems = items;
 
     const totalAmount = validItems.reduce(
       (sum, i) => sum + Number(i.quantity) * (Number(i.unitCost) || 0),

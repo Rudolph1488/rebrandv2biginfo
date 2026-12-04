@@ -34,6 +34,48 @@ export const inviteAcceptSchema = z.object({
   password: z.string().max(128).optional(),
 });
 
+export const warehouseSupplySchema = z.object({
+  orgId: uuidStr,
+  warehouseId: uuidStr,
+  supplierName: z.string().trim().min(1, 'Вкажіть постачальника').max(200),
+  invoiceNumber: z.string().trim().max(100).optional(),
+  comment: z.string().trim().max(1000).optional(),
+  recordCashflow: z.boolean().optional(),
+  items: z
+    .array(
+      z.object({
+        productId: uuidStr,
+        quantity: z.coerce.number().positive('Кількість має бути > 0'),
+        unitCost: z.coerce.number().min(0).default(0),
+      })
+    )
+    .min(1, 'Додайте хоча б 1 товар'),
+});
+
+export const warehouseMovementSchema = z.object({
+  orgId: uuidStr,
+  type: z.enum(['receipt', 'write_off', 'transfer', 'adjustment']),
+  warehouseId: uuidStr,
+  targetWarehouseId: uuidStr.optional().nullable().or(z.literal('')),
+  productId: uuidStr,
+  quantity: z.coerce.number().positive('Кількість має бути > 0'),
+  unitCost: z.coerce.number().min(0).optional(),
+  comment: z.string().trim().max(1000).optional(),
+});
+
+export const productionStatusSchema = z.object({
+  orgId: uuidStr,
+  orderId: uuidStr,
+  productionStatus: z.enum(['pending', 'in_progress', 'done']).optional(),
+  action: z.enum(['start', 'pause', 'resume', 'done', 'reopen']).optional(),
+});
+
+export const packingCompleteSchema = z.object({
+  orgId: uuidStr,
+  orderId: uuidStr,
+  action: z.enum(['pack', 'ship']).default('pack'),
+});
+
 export async function parseJsonBody<T>(
   request: Request,
   schema: z.ZodType<T>

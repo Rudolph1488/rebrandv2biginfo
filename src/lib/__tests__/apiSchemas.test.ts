@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   inviteAcceptSchema,
   orderStatusSchema,
+  packingCompleteSchema,
   parseJsonBody,
   placesSearchSchema,
+  productionStatusSchema,
+  warehouseMovementSchema,
+  warehouseSupplySchema,
 } from '../validation/apiSchemas';
 
 const VALID_UUID = '11111111-1111-4111-8111-111111111111';
@@ -73,5 +77,52 @@ describe('apiSchemas', () => {
     if (!res.ok) {
       expect(res.response.status).toBe(400);
     }
+  });
+
+  it('validates warehouse, production and packing schemas', () => {
+    expect(
+      warehouseSupplySchema.safeParse({
+        orgId: VALID_UUID,
+        warehouseId: VALID_UUID,
+        supplierName: 'Постачальник',
+        items: [{ productId: VALID_UUID, quantity: 5, unitCost: 120 }],
+      }).success
+    ).toBe(true);
+
+    expect(
+      warehouseSupplySchema.safeParse({
+        orgId: VALID_UUID,
+        warehouseId: VALID_UUID,
+        supplierName: 'Постачальник',
+        items: [],
+      }).success
+    ).toBe(false);
+
+    expect(
+      warehouseMovementSchema.safeParse({
+        orgId: VALID_UUID,
+        type: 'transfer',
+        warehouseId: VALID_UUID,
+        targetWarehouseId: VALID_UUID,
+        productId: VALID_UUID,
+        quantity: 2,
+      }).success
+    ).toBe(true);
+
+    expect(
+      productionStatusSchema.safeParse({
+        orgId: VALID_UUID,
+        orderId: VALID_UUID,
+        action: 'pause',
+      }).success
+    ).toBe(true);
+
+    expect(
+      packingCompleteSchema.safeParse({
+        orgId: VALID_UUID,
+        orderId: VALID_UUID,
+        action: 'ship',
+      }).success
+    ).toBe(true);
   });
 });

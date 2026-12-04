@@ -3,6 +3,7 @@ import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendOrgPushNotification } from '@/lib/push';
 import { recordAuditLog } from '@/lib/audit';
+import { parseJsonBody, productionStatusSchema } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -11,12 +12,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as {
-      orgId: string;
-      orderId: string;
-      productionStatus?: 'pending' | 'in_progress' | 'done';
-      action?: 'start' | 'pause' | 'resume' | 'done' | 'reopen';
-    };
+    const parsed = await parseJsonBody(request, productionStatusSchema);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
 
     const { orgId, orderId } = body;
     const action =
