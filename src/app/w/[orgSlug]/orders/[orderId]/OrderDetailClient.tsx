@@ -34,6 +34,7 @@ import {
   User,
   Phone,
   Printer,
+  Download,
   Truck,
   Wallet,
   CheckCircle2,
@@ -158,6 +159,7 @@ export default function OrderDetailClient({
   const [notes, setNotes] = useState(initialOrder.notes || '');
   const [deadline, setDeadline] = useState(initialOrder.deadline || '');
   const [savingDeadline, setSavingDeadline] = useState(false);
+  const [invoiceChoiceOpen, setInvoiceChoiceOpen] = useState(false);
   const [uploadingMockupIdx, setUploadingMockupIdx] = useState<number | null>(
     null
   );
@@ -943,13 +945,14 @@ export default function OrderDetailClient({
           </div>
 
           <div className="flex items-center gap-2">
-            <Link
-              href={`/w/${org.slug}/orders/${order.id}/invoice`}
+            <button
+              type="button"
+              onClick={() => setInvoiceChoiceOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15"
             >
               <Printer className="h-3.5 w-3.5 text-indigo-500" />
               Рахунок
-            </Link>
+            </button>
             {(() => {
               const currIdx = statuses.findIndex((s) => s.id === statusId);
               const nextStage =
@@ -2546,6 +2549,60 @@ export default function OrderDetailClient({
                 )}
                 Видалити
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {invoiceChoiceOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setInvoiceChoiceOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm space-y-3 rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#0d1017] sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Рахунок-фактура #{order.order_number}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setInvoiceChoiceOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Оберіть дію — завантажити PDF на телефон/ПК чи одразу відкрити друк:
+            </p>
+            <div className="space-y-2 pt-1">
+              <Link
+                href={`/w/${org.slug}/orders/${order.id}/invoice?action=download`}
+                onClick={() => setInvoiceChoiceOpen(false)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
+              >
+                <Download className="h-4 w-4" />
+                Завантажити PDF
+              </Link>
+              <Link
+                href={`/w/${org.slug}/orders/${order.id}/invoice?action=print`}
+                onClick={() => setInvoiceChoiceOpen(false)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold text-white shadow-sm hover:brightness-110"
+                style={{ backgroundColor: org.primary_color }}
+              >
+                <Printer className="h-4 w-4" />
+                Друкувати
+              </Link>
+              <Link
+                href={`/w/${org.slug}/orders/${order.id}/invoice`}
+                onClick={() => setInvoiceChoiceOpen(false)}
+                className="flex w-full items-center justify-center rounded-2xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+              >
+                Переглянути / Скопіювати реквізити
+              </Link>
             </div>
           </div>
         </div>

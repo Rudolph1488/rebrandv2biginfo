@@ -1,8 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check, Copy, Printer, Settings } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Download,
+  Loader2,
+  Printer,
+  Settings,
+} from 'lucide-react';
+import { toPng } from 'html-to-image';
+import { jsPDF } from 'jspdf';
 import type { Organization } from '@/types/crm';
 
 interface InvoiceItem {
@@ -32,6 +42,7 @@ interface Props {
   };
   items: InvoiceItem[];
   paidAmount: number;
+  initialAction?: 'download' | 'print';
 }
 
 function amountToUkrainianWords(amount: number): string {
@@ -175,8 +186,12 @@ export default function InvoicePrintClient({
   order,
   items,
   paidAmount,
+  initialAction,
 }: Props) {
   const [copied, setCopied] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const invoiceRef = useRef<HTMLDivElement | null>(null);
+  const autoRanRef = useRef(false);
   const currencyWord =
     org.currency === 'USD' ? 'USD' : org.currency === 'EUR' ? 'EUR' : 'грн';
   const req = org.invoice_settings || {};
@@ -193,6 +208,44 @@ export default function InvoicePrintClient({
     org.currency === 'UAH' || !org.currency
       ? amountToUkrainianWords(order.total_amount)
       : '';
+
+  const handleDownloadPdf = useCallback(async () => {
+    if (!invoiceRef.current || downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      const dataUrl = await toPng(invoiceRef.current, {
+        pixelRatio: 2,
+        backgroundColor: '#ffffff',
+      });
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+      });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const margin = 10;
+      const imgProps = pdf.getImageProperties(dataUrl);
+      const renderWidth = pageWidth - margin * 2;
+      const renderHeight = (imgProps.height * renderWidth) / imgProps.width;
+      pdf.addImage(dataUrl, 'PNG', margin, margin, renderWidth, renderHeight);
+      pdf.save(`rahunok-${order.order_number}.pdf`);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }, [downloadingPdf, order.order_number]);
+
+  useEffect(() => {
+    if (autoRanRef.current || !initialAction) return;
+    autoRanRef.current = true;
+    const timer = setTimeout(() => {
+      if (initialAction === 'download') {
+        handleDownloadPdf();
+      } else if (initialAction === 'print') {
+        window.print();
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [initialAction, handleDownloadPdf]);
 
   async function handleCopyRequisites() {
     const lines = [
@@ -257,18 +310,35 @@ export default function InvoicePrintClient({
 
           <button
             type="button"
+            disabled={downloadingPdf}
+            onClick={handleDownloadPdf}
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-md hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {downloadingPdf ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            Завантажити PDF
+          </button>
+
+          <button
+            type="button"
             onClick={() => window.print()}
             className="inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-bold text-white shadow-md hover:brightness-110"
             style={{ backgroundColor: org.primary_color }}
           >
             <Printer className="h-3.5 w-3.5" />
-            Друкувати / Зберегти PDF
+            Друкувати
           </button>
         </div>
       </div>
 
       {/* Printable Classic Ukrainian Invoice Sheet */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-7 text-slate-900 shadow-xl sm:p-10 print:rounded-none print:border-0 print:p-4 print:shadow-none">
+      <div
+        ref={invoiceRef}
+        className="rounded-2xl border border-slate-200 bg-white p-7 text-slate-900 shadow-xl sm:p-10 print:rounded-none print:border-0 print:p-4 print:shadow-none"
+      >
         {/* Title */}
         <div className="border-b-2 border-slate-900 pb-4 text-center">
           <h1 className="text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">

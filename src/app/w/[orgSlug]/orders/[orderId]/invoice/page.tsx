@@ -7,10 +7,13 @@ export const dynamic = 'force-dynamic';
 
 export default async function OrderInvoicePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string; orderId: string }>;
+  searchParams: Promise<{ action?: string }>;
 }) {
   const { orgSlug, orderId } = await params;
+  const { action } = await searchParams;
   const { org, isAdmin, permissions } = await requireOrgAccess(orgSlug);
 
   if (!isAdmin && !permissions.orders) {
@@ -74,6 +77,9 @@ export default async function OrderInvoicePage({
         attributes: (it.attributes as Record<string, string> | null) || null,
       }))}
       paidAmount={paidAmount}
+      initialAction={
+        action === 'download' || action === 'print' ? action : undefined
+      }
     />
   );
 }
