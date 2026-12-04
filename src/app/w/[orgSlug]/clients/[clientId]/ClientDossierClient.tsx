@@ -259,9 +259,9 @@ export default function ClientDossierClient({
         client_type: clientType,
         contact_person: contactPerson.trim() || companyName.trim(),
         company_name: companyName.trim() || null,
-        edrpou: clientType === 'b2b' ? edrpou.trim() || null : null,
-        legal_address: clientType === 'b2b' ? legalAddress.trim() || null : null,
-        iban: clientType === 'b2b' ? iban.trim() || null : null,
+        edrpou: edrpou.trim() || null,
+        legal_address: legalAddress.trim() || null,
+        iban: iban.trim() || null,
         phone: phone.trim() || null,
         email: email.trim() || null,
         telegram_username: tgUsername.trim() || null,
@@ -1012,7 +1012,7 @@ export default function ClientDossierClient({
                 className={inputCls}
               />
             </div>
-            {clientType === 'b2b' && (
+            {(
               <>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">

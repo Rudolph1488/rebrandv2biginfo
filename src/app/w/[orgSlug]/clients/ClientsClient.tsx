@@ -178,9 +178,9 @@ export default function ClientsClient({
       client_type: clientType,
       contact_person: contactPerson.trim() || companyName.trim(),
       company_name: companyName.trim() || null,
-      edrpou: clientType === 'b2b' ? edrpou.trim() || null : null,
-      legal_address: clientType === 'b2b' ? legalAddress.trim() || null : null,
-      iban: clientType === 'b2b' ? iban.trim() || null : null,
+      edrpou: edrpou.trim() || null,
+      legal_address: legalAddress.trim() || null,
+      iban: iban.trim() || null,
       phone: phone.trim() || null,
       email: email.trim() || null,
       np_city_name: npCity.trim() || null,
@@ -697,6 +697,17 @@ export default function ClientsClient({
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
                       placeholder="ТОВ Рога і Копита"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      ЄДРПОУ / ІПН (необов’язково, потрапить у рахунок)
+                    </label>
+                    <input
+                      value={edrpou}
+                      onChange={(e) => setEdrpou(e.target.value)}
+                      placeholder="44043986"
                       className={inputCls}
                     />
                   </div>
