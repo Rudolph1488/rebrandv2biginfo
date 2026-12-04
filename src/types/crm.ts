@@ -36,6 +36,15 @@ export interface Organization {
     press_cost_per_print?: number;
     markup_multiplier?: number;
   } | null;
+  invoice_settings?: {
+    fop_name?: string;
+    edrpou?: string;
+    iban?: string;
+    bank_name?: string;
+    address?: string;
+    phone?: string;
+    tax_note?: string;
+  } | null;
   created_at: string;
   updated_at?: string;
 }

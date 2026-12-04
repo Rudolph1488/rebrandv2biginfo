@@ -33,6 +33,7 @@ import {
   Trash2,
   User,
   Phone,
+  Printer,
   Truck,
   Wallet,
   CheckCircle2,
@@ -942,6 +943,13 @@ export default function OrderDetailClient({
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href={`/w/${org.slug}/orders/${order.id}/invoice`}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15"
+            >
+              <Printer className="h-3.5 w-3.5 text-indigo-500" />
+              Рахунок
+            </Link>
             {(() => {
               const currIdx = statuses.findIndex((s) => s.id === statusId);
               const nextStage =

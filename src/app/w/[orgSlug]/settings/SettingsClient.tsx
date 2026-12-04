@@ -107,6 +107,15 @@ export default function SettingsClient({
   const [logoUrl, setLogoUrl] = useState<string | null>(org.logo_url);
   const [primaryColor, setPrimaryColor] = useState(org.primary_color);
   const [currency, setCurrency] = useState(org.currency);
+  const [fopName, setFopName] = useState(org.invoice_settings?.fop_name || '');
+  const [edrpou, setEdrpou] = useState(org.invoice_settings?.edrpou || '');
+  const [iban, setIban] = useState(org.invoice_settings?.iban || '');
+  const [bankName, setBankName] = useState(org.invoice_settings?.bank_name || '');
+  const [invoiceAddress, setInvoiceAddress] = useState(org.invoice_settings?.address || '');
+  const [invoicePhone, setInvoicePhone] = useState(org.invoice_settings?.phone || '');
+  const [taxNote, setTaxNote] = useState(
+    org.invoice_settings?.tax_note || 'Платник єдиного податку, без ПДВ'
+  );
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [savingBrand, setSavingBrand] = useState(false);
   const [brandSavedMsg, setBrandSavedMsg] = useState(false);
@@ -215,6 +224,15 @@ export default function SettingsClient({
         logo_url: logoUrl,
         primary_color: primaryColor,
         currency,
+        invoice_settings: {
+          fop_name: fopName.trim(),
+          edrpou: edrpou.trim(),
+          iban: iban.trim(),
+          bank_name: bankName.trim(),
+          address: invoiceAddress.trim(),
+          phone: invoicePhone.trim(),
+          tax_note: taxNote.trim(),
+        },
         updated_at: new Date().toISOString(),
       })
       .eq('id', org.id);
@@ -545,6 +563,103 @@ export default function SettingsClient({
                 onChange={(e) => setPrimaryColor(e.target.value)}
                 className="h-9 w-12 cursor-pointer rounded-lg border border-slate-200 bg-transparent dark:border-white/10"
               />
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/10">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Реквізити для друку рахунків (ФОП / ТОВ)
+              </h3>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                Підтягуються автоматично на фірмовий бланк рахунку в будь-якому замовленні
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Отримувач (ФОП / ТОВ)
+                </label>
+                <input
+                  value={fopName}
+                  onChange={(e) => setFopName(e.target.value)}
+                  placeholder="Напр. ФОП Іванов Іван Іванович"
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  ЄДРПОУ / ІПН (РНОКПП)
+                </label>
+                <input
+                  value={edrpou}
+                  onChange={(e) => setEdrpou(e.target.value)}
+                  placeholder="Напр. 1234567890"
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  IBAN (Рахунок)
+                </label>
+                <input
+                  value={iban}
+                  onChange={(e) => setIban(e.target.value)}
+                  placeholder="UA123456789012345678901234567"
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Назва банку (необов’язково)
+                </label>
+                <input
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  placeholder="Напр. АТ КБ «ПриватБанк» / Monobank"
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Телефон для рахунку
+                </label>
+                <input
+                  value={invoicePhone}
+                  onChange={(e) => setInvoicePhone(e.target.value)}
+                  placeholder="+380..."
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Юридична адреса / місто
+                </label>
+                <input
+                  value={invoiceAddress}
+                  onChange={(e) => setInvoiceAddress(e.target.value)}
+                  placeholder="м. Київ, вул. ..."
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Примітка про оподаткування
+                </label>
+                <input
+                  value={taxNote}
+                  onChange={(e) => setTaxNote(e.target.value)}
+                  placeholder="Платник єдиного податку, без ПДВ"
+                  className={inputCls}
+                />
+              </div>
             </div>
           </div>
 

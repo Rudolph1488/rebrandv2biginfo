@@ -135,3 +135,24 @@ body:has(.fixed.inset-0.z-50) {
 .fixed.inset-0.z-50 * {
   overscroll-behavior: contain;
 }
+
+@media print {
+  aside,
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body,
+  .bg-dot-grid {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .bg-dot-grid::before {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
