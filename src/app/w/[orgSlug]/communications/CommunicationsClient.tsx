@@ -47,6 +47,12 @@ import {
 } from './components/types';
 import { ScriptRenderer } from './components/ScriptRenderer';
 import { AnalyticsTab } from './components/AnalyticsTab';
+import { NewCampaignModal } from './components/NewCampaignModal';
+import { PlacesSearchModal } from './components/PlacesSearchModal';
+import { CsvImportModal } from './components/CsvImportModal';
+import { ClientsImportModal } from './components/ClientsImportModal';
+import { DistributeLeadsModal } from './components/DistributeLeadsModal';
+import { DeleteCampaignModal } from './components/DeleteCampaignModal';
 
 export type {
   CallCampaignRow,
@@ -1588,607 +1594,113 @@ export default function CommunicationsClient({
         />
       )}
 
-      {/* MODAL: NEW CAMPAIGN */}
-      {campaignModalOpen && (
-        <div
-          onClick={() => setCampaignModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
-        >
-          <form
-            onSubmit={handleCreateCampaign}
-            onClick={(e) => e.stopPropagation()}
-            className="ios-glass w-full max-w-lg space-y-4 rounded-t-[28px] !bg-white/95 p-6 shadow-2xl dark:!bg-[#0d1220]/95 sm:rounded-[28px]"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                Нова кампанія обдзвону
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCampaignModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-900/5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <NewCampaignModal
+        open={campaignModalOpen}
+        onClose={() => setCampaignModalOpen(false)}
+        onSubmit={handleCreateCampaign}
+        campName={campName}
+        onChangeName={setCampName}
+        campDeadline={campDeadline}
+        onChangeDeadline={setCampDeadline}
+        campCategory={campCategory}
+        onChangeCategory={setCampCategory}
+        campScript={campScript}
+        onChangeScript={setCampScript}
+        campKp={campKp}
+        onChangeKp={setCampKp}
+        teamMembers={teamMembers}
+        campAssignedUsers={campAssignedUsers}
+        onToggleAssignedUser={(userId) =>
+          setCampAssignedUsers((prev) =>
+            prev.includes(userId)
+              ? prev.filter((id) => id !== userId)
+              : [...prev, userId]
+          )
+        }
+        savingCampaign={savingCampaign}
+        primaryColor={org.primary_color}
+        inputCls={inputCls}
+      />
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Назва кампанії *
-                </label>
-                <input
-                  required
-                  value={campName}
-                  onChange={(e) => setCampName(e.target.value)}
-                  placeholder="Напр. Стоматології Київ"
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Дедлайн (доки дзвонимо)
-                </label>
-                <input
-                  type="date"
-                  value={campDeadline}
-                  onChange={(e) => setCampDeadline(e.target.value)}
-                  className={inputCls}
-                />
-              </div>
-            </div>
+      <PlacesSearchModal
+        open={placesModalOpen}
+        onClose={() => setPlacesModalOpen(false)}
+        onSubmit={handleGooglePlacesSearch}
+        campaigns={campaigns}
+        placesCampaignId={placesCampaignId}
+        onChangeCampaignId={setPlacesCampaignId}
+        placesQuery={placesQuery}
+        onChangeQuery={setPlacesQuery}
+        placesCity={placesCity}
+        onChangeCity={setPlacesCity}
+        placesCategory={placesCategory}
+        onChangeCategory={setPlacesCategory}
+        searchingPlaces={searchingPlaces}
+        inputCls={inputCls}
+      />
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Категорія / Ніша (для аналітики)
-              </label>
-              <input
-                value={campCategory}
-                onChange={(e) => setCampCategory(e.target.value)}
-                placeholder="Напр. Стоматології, Готелі, HoReCa, ІТ-компанії"
-                className={inputCls}
-              />
-            </div>
+      <CsvImportModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onSubmit={handleImportCsv}
+        campaigns={campaigns}
+        importCampaignId={importCampaignId}
+        onChangeCampaignId={setImportCampaignId}
+        importCategory={importCategory}
+        onChangeCategory={setImportCategory}
+        importText={importText}
+        onChangeText={setImportText}
+        importing={importing}
+        inputCls={inputCls}
+      />
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Скрипт розмови для менеджерів
-              </label>
-              <textarea
-                rows={4}
-                value={campScript}
-                onChange={(e) => setCampScript(e.target.value)}
-                placeholder="Привітання, суть пропозиції, ключові питання..."
-                className={inputCls}
-              />
-            </div>
+      <ClientsImportModal
+        open={clientsModalOpen}
+        onClose={() => setClientsModalOpen(false)}
+        onSubmit={handleImportFromClients}
+        campaigns={campaigns}
+        clientsCampaignId={clientsCampaignId}
+        onChangeCampaignId={setClientsCampaignId}
+        clientsSegment={clientsSegment}
+        onChangeSegment={setClientsSegment}
+        clientSegments={clientSegments}
+        importingClients={importingClients}
+        inputCls={inputCls}
+      />
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Шаблон КП для Telegram / Viber (кнопка «Копіювати КП»)
-              </label>
-              <textarea
-                rows={3}
-                value={campKp}
-                onChange={(e) => setCampKp(e.target.value)}
-                placeholder="Добрий день! Надсилаємо пропозицію по брендованому одягу..."
-                className={inputCls}
-              />
-            </div>
+      <DistributeLeadsModal
+        open={distributeModalOpen}
+        onClose={() => setDistributeModalOpen(false)}
+        onSubmit={handleDistribute}
+        campaigns={campaigns}
+        distCampaignId={distCampaignId}
+        onChangeCampaignId={setDistCampaignId}
+        distLimitPerManager={distLimitPerManager}
+        onChangeLimitPerManager={setDistLimitPerManager}
+        teamMembers={teamMembers}
+        distSelectedUsers={distSelectedUsers}
+        onToggleUser={(userId) =>
+          setDistSelectedUsers((prev) =>
+            prev.includes(userId)
+              ? prev.filter((id) => id !== userId)
+              : [...prev, userId]
+          )
+        }
+        distributing={distributing}
+        inputCls={inputCls}
+      />
 
-            {teamMembers.length > 0 && (
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Хто має доступ (менеджери)
-                </label>
-                <div className="grid max-h-36 gap-1.5 overflow-y-auto rounded-2xl border border-slate-200/70 bg-white/50 p-2.5 dark:border-white/10 dark:bg-slate-900/40 sm:grid-cols-2">
-                  {teamMembers.map((m) => {
-                    const checked = campAssignedUsers.includes(m.userId);
-                    return (
-                      <label
-                        key={m.userId}
-                        className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-900/5 dark:text-slate-200 dark:hover:bg-white/5"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setCampAssignedUsers((prev) =>
-                              checked
-                                ? prev.filter((id) => id !== m.userId)
-                                : [...prev, m.userId],
-                            )
-                          }
-                          className="h-3.5 w-3.5 rounded accent-indigo-600"
-                        />
-                        <span className="truncate">{m.name}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  Менеджери бачать лише кампанії, до яких їх додано (адмін бачить усі).
-                </p>
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setCampaignModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
-              >
-                Скасувати
-              </button>
-              <button
-                type="submit"
-                disabled={savingCampaign}
-                className="inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold text-white"
-                style={{ backgroundColor: org.primary_color }}
-              >
-                {savingCampaign && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Створити кампанію
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* MODAL: GOOGLE MAPS SEARCH */}
-      {placesModalOpen && (
-        <div
-          onClick={() => setPlacesModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
-        >
-          <form
-            onSubmit={handleGooglePlacesSearch}
-            onClick={(e) => e.stopPropagation()}
-            className="ios-glass w-full max-w-lg space-y-4 rounded-t-[28px] !bg-white/95 p-6 shadow-2xl dark:!bg-[#0d1220]/95 sm:rounded-[28px]"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
-                <Sparkles className="h-5 w-5 text-indigo-500" />
-                Збір бази з Google Maps
-              </h2>
-              <button
-                type="button"
-                onClick={() => setPlacesModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-900/5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Кампанія
-              </label>
-              <select
-                value={placesCampaignId}
-                onChange={(e) => setPlacesCampaignId(e.target.value)}
-                className={inputCls}
-              >
-                {campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Ніша / запит *
-                </label>
-                <input
-                  required
-                  value={placesQuery}
-                  onChange={(e) => setPlacesQuery(e.target.value)}
-                  placeholder="Напр. стоматологія"
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Місто
-                </label>
-                <input
-                  value={placesCity}
-                  onChange={(e) => setPlacesCity(e.target.value)}
-                  placeholder="Напр. Київ"
-                  className={inputCls}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Категорія для аналітики
-              </label>
-              <input
-                value={placesCategory}
-                onChange={(e) => setPlacesCategory(e.target.value)}
-                placeholder="Автоматично з запиту, напр. Стоматології"
-                className={inputCls}
-              />
-            </div>
-
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Система автоматично витягне назву, телефон, адресу, сайт, рейтинг і відфільтрує дублікати за номером.
-            </p>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPlacesModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
-              >
-                Скасувати
-              </button>
-              <button
-                type="submit"
-                disabled={searchingPlaces}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white hover:bg-indigo-700"
-              >
-                {searchingPlaces && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Знайти та зберегти
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* MODAL: CSV / EXCEL IMPORT */}
-      {importModalOpen && (
-        <div
-          onClick={() => setImportModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
-        >
-          <form
-            onSubmit={handleImportCsv}
-            onClick={(e) => e.stopPropagation()}
-            className="ios-glass w-full max-w-xl space-y-4 rounded-t-[28px] !bg-white/95 p-6 shadow-2xl dark:!bg-[#0d1220]/95 sm:rounded-[28px]"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
-                <Upload className="h-5 w-5 text-teal-500" />
-                Імпорт бази (CSV / Excel)
-              </h2>
-              <button
-                type="button"
-                onClick={() => setImportModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-900/5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Кампанія
-              </label>
-              <select
-                value={importCampaignId}
-                onChange={(e) => setImportCampaignId(e.target.value)}
-                className={inputCls}
-              >
-                {campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Категорія для аналітики
-              </label>
-              <input
-                value={importCategory}
-                onChange={(e) => setImportCategory(e.target.value)}
-                placeholder="Напр. Стоматології (порожньо = з кампанії)"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Завантажити CSV-файл або вставте рядки з Excel / Google Таблиць
-              </label>
-              <input
-                type="file"
-                accept=".csv,.txt,.tsv"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    setImportText(await file.text());
-                  }
-                }}
-                className="mb-2 block text-xs text-slate-600 dark:text-slate-300"
-              />
-              <textarea
-                rows={6}
-                value={importText}
-                onChange={(e) => setImportText(e.target.value)}
-                placeholder={'Назва;Телефон;Місто\nКлініка Смайл;0671234567;Київ\nДентал Про;+380509876543;Львів'}
-                className={inputCls}
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setImportModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
-              >
-                Скасувати
-              </button>
-              <button
-                type="submit"
-                disabled={importing}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-700"
-              >
-                {importing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Імпортувати ({parseDelimitedRows(importText).length})
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* MODAL: IMPORT FROM CLIENTS */}
-      {clientsModalOpen && (
-        <div
-          onClick={() => setClientsModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
-        >
-          <form
-            onSubmit={handleImportFromClients}
-            onClick={(e) => e.stopPropagation()}
-            className="ios-glass w-full max-w-md space-y-4 rounded-t-[28px] !bg-white/95 p-6 shadow-2xl dark:!bg-[#0d1220]/95 sm:rounded-[28px]"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
-                <Building2 className="h-5 w-5 text-violet-500" />
-                Додати з бази клієнтів
-              </h2>
-              <button
-                type="button"
-                onClick={() => setClientsModalOpen(false)}
-                className="rounded-xl p-1 text-slate-400 hover:bg-slate-900/5"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Кампанія
-              </label>
-              <select
-                value={clientsCampaignId}
-                onChange={(e) => setClientsCampaignId(e.target.value)}
-                className={inputCls}
-              >
-                {campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Аудиторія / Група клієнтів
-              </label>
-              <select
-                value={clientsSegment}
-                onChange={(e) => setClientsSegment(e.target.value)}
-                className={inputCls}
-              >
-                <option value="__all__">Усі клієнти з бази</option>
-                {clientSegments.map((seg) => (
-                  <option key={seg} value={seg}>
-                    {seg}
-                  </option>
-                ))}
-                <option value="__empty__">Без групи</option>
-              </select>
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                Дублікати за номером телефону автоматично пропускаються.
-              </p>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setClientsModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
-              >
-                Скасувати
-              </button>
-              <button
-                type="submit"
-                disabled={importingClients}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white hover:bg-violet-700"
-              >
-                {importingClients && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                )}
-                Додати в обдзвін
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* MODAL: DISTRIBUTE LEADS */}
-      {distributeModalOpen && (
-        <div
-          onClick={() => setDistributeModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
-        >
-          <form
-            onSubmit={handleDistribute}
-            onClick={(e) => e.stopPropagation()}
-            className="ios-glass w-full max-w-md space-y-4 rounded-t-[28px] !bg-white/95 p-6 shadow-2xl dark:!bg-[#0d1220]/95 sm:rounded-[28px]"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
-                <Users className="h-5 w-5 text-amber-500" />
-                Розподілити нерозібрані ліди
-              </h2>
-              <button
-                type="button"
-                onClick={() => setDistributeModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-900/5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Кампанія
-              </label>
-              <select
-                value={distCampaignId}
-                onChange={(e) => setDistCampaignId(e.target.value)}
-                className={inputCls}
-              >
-                {campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
-                Ліміт контактів на 1 менеджера
-              </label>
-              <input
-                type="number"
-                min={1}
-                value={distLimitPerManager}
-                onChange={(e) => setDistLimitPerManager(e.target.value)}
-                placeholder="Напр. 100 (порожньо = усі)"
-                className={inputCls}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                Менеджери:
-              </p>
-              {teamMembers.map((m) => {
-                const checked = distSelectedUsers.includes(m.userId);
-                return (
-                  <label
-                    key={m.userId}
-                    className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200/80 px-3 py-2 text-xs font-semibold dark:border-white/10"
-                  >
-                    <span>{m.name}</span>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setDistSelectedUsers((prev) =>
-                          checked
-                            ? prev.filter((id) => id !== m.userId)
-                            : [...prev, m.userId]
-                        )
-                      }
-                    />
-                  </label>
-                );
-              })}
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDistributeModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
-              >
-                Скасувати
-              </button>
-              <button
-                type="submit"
-                disabled={distributing || distSelectedUsers.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-5 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
-              >
-                {distributing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Розподілити порівну
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* MODAL: DELETE CAMPAIGN CONFIRMATION */}
-      {deletingCampaign && (
-        <div
-          onClick={() => !deletingInProgress && setDeletingCampaign(null)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="ios-glass w-full max-w-md space-y-4 rounded-t-[28px] !bg-white/95 p-6 shadow-2xl dark:!bg-[#0d1220]/95 sm:rounded-[28px]"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                  Видалити кампанію?
-                </h2>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Кампанія{' '}
-                  <strong className="text-slate-900 dark:text-white">
-                    «{deletingCampaign.name}»
-                  </strong>{' '}
-                  та всі неконвертовані контакти в ній (
-                  {leads.filter((l) => l.campaign_id === deletingCampaign.id).length}
-                  ) будуть видалені безповоротно.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={deletingInProgress}
-                onClick={() => setDeletingCampaign(null)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-900/5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={deletingInProgress}
-                onClick={() => setDeletingCampaign(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
-              >
-                Скасувати
-              </button>
-              <button
-                type="button"
-                disabled={deletingInProgress}
-                onClick={handleDeleteCampaign}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-5 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {deletingInProgress && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                )}
-                Видалити кампанію
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DeleteCampaignModal
+        deletingCampaign={deletingCampaign}
+        leadsCount={
+          deletingCampaign
+            ? leads.filter((l) => l.campaign_id === deletingCampaign.id).length
+            : 0
+        }
+        deletingInProgress={deletingInProgress}
+        onClose={() => setDeletingCampaign(null)}
+        onConfirm={handleDeleteCampaign}
+      />
     </div>
   );
 }
