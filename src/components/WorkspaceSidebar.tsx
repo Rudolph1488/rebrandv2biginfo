@@ -30,6 +30,7 @@ import {
   PhoneCall,
   Calculator,
   BarChart3,
+  CheckSquare,
 } from 'lucide-react';
 
 interface Props {
@@ -94,6 +95,16 @@ export default function WorkspaceSidebar({
             permissions.orders ||
             Boolean(permissions.calendar) ||
             role === 'producer',
+        },
+        {
+          label: 'Задачі',
+          href: `${base}/tasks`,
+          icon: CheckSquare,
+          visible:
+            isAdmin ||
+            permissions.orders ||
+            permissions.clients ||
+            Boolean(permissions.communications),
         },
         {
           label: 'Виробництво',

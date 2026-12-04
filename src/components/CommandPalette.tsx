@@ -20,6 +20,7 @@ import {
   PhoneCall,
   Calculator,
   BarChart3,
+  CheckSquare,
 } from 'lucide-react';
 
 interface CommandItem {
@@ -131,6 +132,13 @@ export function CommandPalette({
       hint: 'Дедлайни по днях',
       icon: CalendarDays,
       visible: isAdmin || canOrders || canProduction || isProducer,
+    },
+    {
+      label: 'Задачі та нагадування',
+      href: `${base}/tasks`,
+      hint: 'Передзвони, контакти і дедлайни',
+      icon: CheckSquare,
+      visible: isAdmin || canOrders || canClients || canCommunications,
     },
     {
       label: 'Клієнти',

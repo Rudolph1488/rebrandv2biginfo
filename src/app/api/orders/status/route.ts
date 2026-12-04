@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { sendOrgPushNotification } from '@/lib/push';
 import { recordAuditLog } from '@/lib/audit';
 import { extractMockupUrls } from '@/lib/mockups';
+import { validateStageTransition } from '@/lib/orderStageRules';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -78,37 +79,16 @@ export async function POST(request: Request) {
     );
     const effectiveDeadline = cleanDeadline || orderMeta.deadline;
 
-    const isFinalTarget =
-      Boolean(targetStageCheck?.is_final) ||
-      Boolean(
-        targetStageCheck?.name &&
-          /виконан|отриман|завершен/i.test(targetStageCheck.name)
+    const validation = validateStageTransition({
+      targetStage: targetStageCheck,
+      hasMockup,
+      effectiveDeadline,
+    });
+    if (!validation.ok) {
+      return NextResponse.json(
+        { error: validation.error, code: validation.code },
+        { status: 400 }
       );
-
-    if (
-      targetStageCheck &&
-      targetStageCheck.position > 0 &&
-      !/скасов/i.test(targetStageCheck.name)
-    ) {
-      if (!hasMockup && !isFinalTarget) {
-        return NextResponse.json(
-          {
-            error: `Прикріпіть хоча б один макет перед переведенням у «${targetStageCheck.name}»`,
-            code: 'MOCKUP_REQUIRED',
-          },
-          { status: 400 }
-        );
-      }
-
-      if (!effectiveDeadline) {
-        return NextResponse.json(
-          {
-            error: `Вкажіть дедлайн відвантаження перед переведенням у «${targetStageCheck.name}»`,
-            code: 'DEADLINE_REQUIRED',
-          },
-          { status: 400 }
-        );
-      }
     }
 
     let orderNumber: number | null = null;
