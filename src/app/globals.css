@@ -137,19 +137,26 @@ body:has(.fixed.inset-0.z-50) {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
   aside,
   header,
   nav,
   .no-print {
     display: none !important;
   }
+  html,
   body,
   .bg-dot-grid {
     background: #ffffff !important;
+    background-image: none !important;
     color: #0f172a !important;
   }
   .bg-dot-grid::before {
     display: none !important;
+    background: none !important;
   }
   main {
     padding: 0 !important;

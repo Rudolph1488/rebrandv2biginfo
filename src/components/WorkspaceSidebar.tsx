@@ -399,7 +399,7 @@ export default function WorkspaceSidebar({
   return (
     <>
       {/* Mobile Sticky Glass Top Header */}
-      <header className="ios-glass sticky top-0 z-40 border-x-0 border-t-0 px-4 pt-[env(safe-area-inset-top)] lg:hidden">
+      <header className="ios-glass sticky top-0 z-40 border-x-0 border-t-0 px-4 pt-[env(safe-area-inset-top)] print:hidden lg:hidden">
         <div className="flex h-16 items-center justify-between gap-3">
           <button
             type="button"
@@ -445,7 +445,7 @@ export default function WorkspaceSidebar({
       </header>
 
       {/* Desktop Floating Sidebar Rail */}
-      <aside className="hidden w-64 shrink-0 p-3 pr-0 lg:block">
+      <aside className="hidden w-64 shrink-0 p-3 pr-0 print:hidden lg:block">
         <div className="sticky top-3 h-[calc(100vh-1.5rem)]">
           {sidebarContent}
         </div>
@@ -473,7 +473,7 @@ export default function WorkspaceSidebar({
       )}
 
       {/* Mobile Native-Style Floating Bento Dock */}
-      <nav className="fixed inset-x-3 bottom-2.5 z-40 rounded-2xl border border-white/80 bg-white/85 px-1.5 pb-[env(safe-area-inset-bottom)] shadow-[0_12px_36px_rgba(15,23,42,0.12)] backdrop-blur-2xl dark:border-white/10 dark:bg-[#0e121b]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,0.6)] lg:hidden">
+      <nav className="fixed inset-x-3 bottom-2.5 z-40 rounded-2xl border border-white/80 bg-white/85 px-1.5 pb-[env(safe-area-inset-bottom)] shadow-[0_12px_36px_rgba(15,23,42,0.12)] backdrop-blur-2xl print:hidden dark:border-white/10 dark:bg-[#0e121b]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,0.6)] lg:hidden">
         <div className="flex h-16 items-center justify-around">
           {mobileTabs.map((t) => {
             const Icon = t.icon;

@@ -62,7 +62,7 @@ export function InstallAppBanner() {
   if (dismissed || (!deferredPrompt && !isIosHint)) return null;
 
   return (
-    <div className="mx-4 mt-3 flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs dark:border-white/10 dark:bg-[#0d1017] sm:flex-row sm:items-center lg:mx-6">
+    <div className="mx-4 mt-3 flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs print:hidden dark:border-white/10 dark:bg-[#0d1017] sm:flex-row sm:items-center lg:mx-6">
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">
           <Download className="h-4 w-4" />

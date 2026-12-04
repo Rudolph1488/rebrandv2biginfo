@@ -216,7 +216,7 @@ export default function InvoicePrintClient({
   return (
     <div className="mx-auto w-full max-w-4xl space-y-4">
       {/* Top Toolbar (hidden when printing) */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2">
+      <div className="no-print flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Link
           href={`/w/${org.slug}/orders/${order.id}`}
           className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-white dark:text-slate-200"

@@ -35,7 +35,7 @@ export default async function WorkspaceLayout({
       />
       <div className="flex w-full min-w-0 flex-1 flex-col">
         {/* Desktop Floating iOS Glass Header */}
-        <header className="ios-glass sticky top-3 z-30 mx-6 mt-3 hidden h-14 items-center justify-between rounded-2xl px-5 lg:flex">
+        <header className="ios-glass sticky top-3 z-30 mx-6 mt-3 hidden h-14 items-center justify-between rounded-2xl px-5 print:hidden lg:flex">
           <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-2 rounded-full border border-slate-200/70 bg-white/90 px-3 py-1 font-bold text-slate-800 shadow-2xs dark:border-white/10 dark:bg-white/10 dark:text-slate-100">
               <span
@@ -91,7 +91,7 @@ export default async function WorkspaceLayout({
         <InstallAppBanner />
         <NotificationPrompt orgId={org.id} />
 
-        <main className="w-full min-w-0 flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-6 lg:pb-8">
+        <main className="w-full min-w-0 flex-1 p-4 pb-24 print:p-0 sm:p-6 sm:pb-24 lg:p-6 lg:pb-8">
           {children}
         </main>
       </div>
