@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { sendOrgPushNotification } from '@/lib/push';
+import { logEvent } from '@/lib/logger';
+import { parseJsonBody, pushTestSchema } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   try {
@@ -13,13 +15,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await request.json();
-    const orgId = typeof body.orgId === 'string' ? body.orgId : '';
-    const orgSlug = typeof body.orgSlug === 'string' ? body.orgSlug : '';
-
-    if (!orgId) {
-      return NextResponse.json({ error: 'Missing orgId' }, { status: 400 });
-    }
+    const parsed = await parseJsonBody(request, pushTestSchema);
+    if (!parsed.ok) return parsed.response;
+    const { orgId, orgSlug } = parsed.data;
 
     const result = await sendOrgPushNotification({
       orgId,
@@ -32,7 +30,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
-    console.error('Test push error:', err);
+    logEvent('error', 'Test push failed', {
+      route: '/api/notifications/test',
+      error: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       { error: 'Internal Server Error' },
       { status: 500 }

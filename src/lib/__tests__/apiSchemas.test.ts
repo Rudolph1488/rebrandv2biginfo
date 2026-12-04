@@ -4,12 +4,16 @@ import {
   createOrderSchema,
   inviteAcceptSchema,
   novaposhtaActionSchema,
+  onboardingSchema,
   orderStatusSchema,
   packingCompleteSchema,
   parseJsonBody,
   placesSearchSchema,
   productionStatusSchema,
+  pushSubscribeSchema,
+  pushTestSchema,
   settingsStatusesSchema,
+  superadminCreateOrgSchema,
   warehouseMovementSchema,
   warehouseSupplySchema,
 } from '../validation/apiSchemas';
@@ -161,6 +165,40 @@ describe('apiSchemas', () => {
         orgId: VALID_UUID,
         action: 'cities',
         cityName: 'Київ',
+      }).success
+    ).toBe(true);
+  });
+
+  it('validates onboarding, superadmin and push schemas', () => {
+    expect(
+      onboardingSchema.safeParse({
+        orgId: VALID_UUID,
+        name: 'Моя компанія',
+        primaryColor: '#6366f1',
+        currency: 'UAH',
+        statuses: [{ name: 'Нове', color: '#3b82f6' }],
+      }).success
+    ).toBe(true);
+
+    expect(
+      superadminCreateOrgSchema.safeParse({
+        name: 'Test Org',
+        slug: 'test-org',
+        ownerEmail: 'bad-email',
+      }).success
+    ).toBe(false);
+
+    expect(
+      pushSubscribeSchema.safeParse({
+        orgId: VALID_UUID,
+        permission: 'granted',
+      }).success
+    ).toBe(true);
+
+    expect(
+      pushTestSchema.safeParse({
+        orgId: VALID_UUID,
+        orgSlug: 'my-org',
       }).success
     ).toBe(true);
   });

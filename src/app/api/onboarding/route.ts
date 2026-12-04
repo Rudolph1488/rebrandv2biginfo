@@ -1,17 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
-
-interface StatusInput {
-  name: string;
-  color: string;
-  is_final?: boolean;
-}
-
-interface InviteInput {
-  email: string;
-  role: 'admin' | 'manager' | 'viewer';
-}
+import { onboardingSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -20,7 +10,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
+    const parsed = await parseJsonBody(request, onboardingSchema);
+    if (!parsed.ok) return parsed.response;
     const {
       orgId,
       name,
@@ -32,18 +23,7 @@ export async function POST(request: Request) {
       telegramToken,
       websiteChannelName,
       invites,
-    } = body as {
-      orgId: string;
-      name: string;
-      logoUrl?: string | null;
-      primaryColor: string;
-      currency: string;
-      statuses: StatusInput[];
-      novaPoshtaKey?: string;
-      telegramToken?: string;
-      websiteChannelName?: string;
-      invites?: InviteInput[];
-    };
+    } = parsed.data;
 
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
     const isAllowed =

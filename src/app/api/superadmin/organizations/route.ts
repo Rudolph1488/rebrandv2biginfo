@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { parseJsonBody, superadminCreateOrgSchema } from '@/lib/validation/apiSchemas';
 
 const DEFAULT_STATUSES = [
   { name: 'Нове', slug: 'new', color: '#3b82f6', position: 0, is_final: false },
@@ -17,13 +18,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { name, slug, ownerEmail, joinAsOwner } = await request.json();
-    if (!name || !slug) {
-      return NextResponse.json(
-        { error: 'Назва та slug обовʼязкові' },
-        { status: 400 }
-      );
-    }
+    const parsed = await parseJsonBody(request, superadminCreateOrgSchema);
+    if (!parsed.ok) return parsed.response;
+    const { name, slug, ownerEmail, joinAsOwner } = parsed.data;
 
     const cleanSlug = String(slug)
       .toLowerCase()

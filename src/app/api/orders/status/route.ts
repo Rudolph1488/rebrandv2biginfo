@@ -3,6 +3,7 @@ import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendOrgPushNotification } from '@/lib/push';
 import { recordAuditLog } from '@/lib/audit';
+import { logEvent } from '@/lib/logger';
 import { extractMockupUrls } from '@/lib/mockups';
 import { validateStageTransition } from '@/lib/orderStageRules';
 import { orderStatusSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
@@ -281,7 +282,11 @@ export async function POST(request: Request) {
       deductedNow,
     });
   } catch (err) {
-    console.error('Order status update error:', err);
+    logEvent('error', 'Order status update failed', {
+      route: '/api/orders/status',
+      userId: ctx.user.id,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       { error: 'Внутрішня помилка сервера' },
       { status: 500 }

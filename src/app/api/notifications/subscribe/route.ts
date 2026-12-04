@@ -1,13 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-
-const VALID_PERMISSIONS = new Set([
-  'default',
-  'granted',
-  'denied',
-  'unsupported',
-]);
+import { parseJsonBody, pushSubscribeSchema } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   try {
@@ -20,16 +14,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await request.json();
-    const orgId = typeof body.orgId === 'string' ? body.orgId : '';
-    const permission =
-      typeof body.permission === 'string' && VALID_PERMISSIONS.has(body.permission)
-        ? body.permission
-        : 'default';
-
-    if (!orgId) {
-      return NextResponse.json({ error: 'Missing orgId' }, { status: 400 });
-    }
+    const parsed = await parseJsonBody(request, pushSubscribeSchema);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
+    const orgId = body.orgId;
+    const permission = body.permission ?? 'default';
 
     const admin = createAdminClient();
 

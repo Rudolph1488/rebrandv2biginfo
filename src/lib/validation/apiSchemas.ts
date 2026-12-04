@@ -206,6 +206,65 @@ export const novaposhtaActionSchema = z.object({
   description: z.string().trim().max(300).optional(),
 });
 
+export const onboardingSchema = z.object({
+  orgId: uuidStr,
+  name: z.string().trim().min(1, 'Вкажіть назву компанії').max(200),
+  logoUrl: z.string().trim().max(2000).nullable().optional(),
+  primaryColor: z.string().trim().min(1).max(32),
+  currency: z.string().trim().min(1).max(16),
+  statuses: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(120),
+        color: z.string().trim().max(32),
+        is_final: z.boolean().optional(),
+      })
+    )
+    .min(1, 'Потрібен хоча б 1 етап'),
+  novaPoshtaKey: z.string().trim().max(256).optional(),
+  telegramToken: z.string().trim().max(256).optional(),
+  websiteChannelName: z.string().trim().max(120).optional(),
+  invites: z
+    .array(
+      z.object({
+        email: z.string().trim().email('Некоректний email'),
+        role: z.enum(['admin', 'manager', 'viewer']),
+      })
+    )
+    .optional(),
+});
+
+export const superadminCreateOrgSchema = z.object({
+  name: z.string().trim().min(1, 'Назва обовʼязкова').max(200),
+  slug: z.string().trim().min(1, 'Slug обовʼязковий').max(120),
+  ownerEmail: z.string().trim().email('Некоректний email').optional().or(z.literal('')),
+  joinAsOwner: z.boolean().optional(),
+});
+
+export const pushSubscribeSchema = z.object({
+  orgId: uuidStr,
+  permission: z
+    .enum(['default', 'granted', 'denied', 'unsupported'])
+    .optional(),
+  subscription: z
+    .object({
+      endpoint: z.string().url().max(2000),
+      keys: z
+        .object({
+          p256dh: z.string().max(512).optional(),
+          auth: z.string().max(512).optional(),
+        })
+        .optional(),
+    })
+    .optional()
+    .nullable(),
+});
+
+export const pushTestSchema = z.object({
+  orgId: uuidStr,
+  orgSlug: z.string().trim().max(120).optional(),
+});
+
 export async function parseJsonBody<T>(
   request: Request,
   schema: z.ZodType<T>

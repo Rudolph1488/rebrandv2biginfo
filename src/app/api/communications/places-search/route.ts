@@ -3,6 +3,7 @@ import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { normalizePhoneDigits } from '@/lib/phone';
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { logEvent } from '@/lib/logger';
 import { parseJsonBody, placesSearchSchema } from '@/lib/validation/apiSchemas';
 
 interface GooglePlaceItem {
@@ -214,7 +215,11 @@ export async function POST(request: Request) {
       leads: inserted,
     });
   } catch (err) {
-    console.error('Google Places search error:', err);
+    logEvent('error', 'Google Places search failed', {
+      route: '/api/communications/places-search',
+      userId: ctx.user.id,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       { error: 'Не вдалося виконати пошук у Google Maps' },
       { status: 500 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { logEvent } from '@/lib/logger';
 import { sendOrgPushNotification } from '@/lib/push';
 
 function parseAmount(val: unknown): number {
@@ -584,7 +585,10 @@ export async function POST(
       cashflowAdded,
     });
   } catch (err) {
-    console.error('Order webhook error:', err);
+    logEvent('error', 'Order webhook processing failed', {
+      route: '/api/webhooks/orders/[channelId]',
+      error: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       { error: 'Internal Server Error' },
       { status: 500 }

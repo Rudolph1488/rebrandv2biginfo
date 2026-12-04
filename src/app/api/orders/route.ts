@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
+import { logEvent } from '@/lib/logger';
 import { createOrderSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
@@ -144,7 +145,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true, order: fullOrder });
   } catch (err) {
-    console.error('Create order error:', err);
+    logEvent('error', 'Create order failed', {
+      route: '/api/orders',
+      userId: ctx.user.id,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       { error: 'Внутрішня помилка сервера' },
       { status: 500 }
