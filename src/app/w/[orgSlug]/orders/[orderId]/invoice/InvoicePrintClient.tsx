@@ -33,6 +33,142 @@ interface Props {
   paidAmount: number;
 }
 
+function amountToUkrainianWords(amount: number): string {
+  const onesM = [
+    '',
+    'одна',
+    'дві',
+    'три',
+    'чотири',
+    "п'ять",
+    'шість',
+    'сім',
+    'вісім',
+    "дев'ять",
+  ];
+  const onesMasc = [
+    '',
+    'один',
+    'два',
+    'три',
+    'чотири',
+    "п'ять",
+    'шість',
+    'сім',
+    'вісім',
+    "дев'ять",
+  ];
+  const teens = [
+    'десять',
+    'одинадцять',
+    'дванадцять',
+    'тринадцять',
+    'чотирнадцять',
+    "п'ятнадцять",
+    'шістнадцять',
+    'сімнадцять',
+    'вісімнадцять',
+    "дев'ятнадцять",
+  ];
+  const tens = [
+    '',
+    '',
+    'двадцять',
+    'тридцять',
+    'сорок',
+    "п'ятдесят",
+    'шістдесят',
+    'сімдесят',
+    'вісімдесят',
+    "дев'яносто",
+  ];
+  const hundreds = [
+    '',
+    'сто',
+    'двісті',
+    'триста',
+    'чотириста',
+    "п'ятсот",
+    'шістсот',
+    'сімсот',
+    'вісімсот',
+    "дев'ятсот",
+  ];
+
+  function plural(n: number, f1: string, f2: string, f5: string) {
+    const mod100 = n % 100;
+    const mod10 = n % 10;
+    if (mod100 >= 11 && mod100 <= 19) return f5;
+    if (mod10 === 1) return f1;
+    if (mod10 >= 2 && mod10 <= 4) return f2;
+    return f5;
+  }
+
+  function triadToWords(n: number, feminine: boolean): string {
+    const h = Math.floor(n / 100);
+    const t = Math.floor((n % 100) / 10);
+    const u = n % 10;
+    const parts: string[] = [];
+    if (h > 0) parts.push(hundreds[h]);
+    if (t === 1) {
+      parts.push(teens[u]);
+    } else {
+      if (t > 1) parts.push(tens[t]);
+      if (u > 0) parts.push((feminine ? onesM : onesMasc)[u]);
+    }
+    return parts.join(' ');
+  }
+
+  const totalKop = Math.round(Math.max(0, amount) * 100);
+  const hryvnias = Math.floor(totalKop / 100);
+  const kop = totalKop % 100;
+
+  let words = '';
+  if (hryvnias === 0) {
+    words = 'нуль';
+  } else {
+    const millions = Math.floor(hryvnias / 1_000_000);
+    const thousands = Math.floor((hryvnias % 1_000_000) / 1000);
+    const rest = hryvnias % 1000;
+    const parts: string[] = [];
+    if (millions > 0) {
+      parts.push(
+        `${triadToWords(millions, false)} ${plural(millions, 'мільйон', 'мільйони', 'мільйонів')}`
+      );
+    }
+    if (thousands > 0) {
+      parts.push(
+        `${triadToWords(thousands, true)} ${plural(thousands, 'тисяча', 'тисячі', 'тисяч')}`
+      );
+    }
+    if (rest > 0) {
+      parts.push(triadToWords(rest, true));
+    }
+    words = parts.join(' ');
+  }
+
+  const uahWord = plural(hryvnias, 'гривня', 'гривні', 'гривень');
+  const kopStr = String(kop).padStart(2, '0');
+  const kopWord = plural(kop, 'копійка', 'копійки', 'копійок');
+  const full = `${words} ${uahWord} ${kopStr} ${kopWord}`;
+  return full.charAt(0).toUpperCase() + full.slice(1);
+}
+
+function getShortFopName(fopName: string | undefined): string {
+  if (!fopName) return '';
+  const cleaned = fopName
+    .replace(/^(ФОП|ФІЗИЧНА ОСОБА[\s-]+ПІДПРИЄМЕЦЬ|ТОВ)\s+/i, '')
+    .trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 3) {
+    return `${parts[0]} ${parts[1][0]}.${parts[2][0]}.`;
+  }
+  if (parts.length === 2) {
+    return `${parts[0]} ${parts[1][0]}.`;
+  }
+  return cleaned;
+}
+
 export default function InvoicePrintClient({
   org,
   order,
@@ -40,26 +176,31 @@ export default function InvoicePrintClient({
   paidAmount,
 }: Props) {
   const [copied, setCopied] = useState(false);
-  const currency =
-    org.currency === 'USD' ? '$' : org.currency === 'EUR' ? '€' : '₴';
+  const currencyWord =
+    org.currency === 'USD' ? 'USD' : org.currency === 'EUR' ? 'EUR' : 'грн';
   const req = org.invoice_settings || {};
   const hasRequisites = Boolean(req.fop_name || req.edrpou || req.iban);
   const remaining = Math.max(0, order.total_amount - paidAmount);
-  const issueDate = new Date(order.created_at).toLocaleDateString('uk-UA', {
-    day: '2-digit',
-    month: '2-digit',
+  const issueDateLong = new Date(order.created_at).toLocaleDateString('uk-UA', {
+    day: 'numeric',
+    month: 'long',
     year: 'numeric',
     timeZone: 'Europe/Kyiv',
   });
+  const shortSigner = getShortFopName(req.fop_name);
+  const amountWords =
+    org.currency === 'UAH' || !org.currency
+      ? amountToUkrainianWords(order.total_amount)
+      : '';
 
   async function handleCopyRequisites() {
     const lines = [
-      `Рахунок №${order.order_number} від ${issueDate}`,
-      `Сума до сплати: ${order.total_amount.toFixed(2)} ${currency}`,
-      req.fop_name ? `Отримувач: ${req.fop_name}` : '',
-      req.edrpou ? `ЄДРПОУ / ІПН: ${req.edrpou}` : '',
-      req.iban ? `IBAN: ${req.iban}` : '',
-      req.bank_name ? `Банк: ${req.bank_name}` : '',
+      `Рахунок-фактура № ${order.order_number} від ${issueDateLong}`,
+      `Всього до сплати: ${order.total_amount.toFixed(2)} ${currencyWord}`,
+      req.fop_name ? `Постачальник: ${req.fop_name}` : '',
+      req.edrpou ? `Код отримувача: ${req.edrpou}` : '',
+      req.iban ? `Рахунок IBAN: ${req.iban}` : '',
+      req.bank_name ? `Назва банку: ${req.bank_name}` : '',
       `Призначення платежу: Оплата за замовлення №${order.order_number}`,
     ].filter(Boolean);
 
@@ -125,236 +266,146 @@ export default function InvoicePrintClient({
         </div>
       </div>
 
-      {/* Printable A4 Letterhead Sheet */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-xl print:rounded-none print:border-0 print:shadow-none">
-        {/* Top brand accent bar */}
-        <div
-          className="h-2.5 w-full"
-          style={{ backgroundColor: org.primary_color }}
-        />
+      {/* Printable Classic Ukrainian Invoice Sheet */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-7 text-slate-900 shadow-xl sm:p-10 print:rounded-none print:border-0 print:p-4 print:shadow-none">
+        {/* Title */}
+        <div className="border-b-2 border-slate-900 pb-4 text-center">
+          <h1 className="text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">
+            Рахунок-фактура № {order.order_number}
+          </h1>
+          <p className="mt-1 text-sm text-slate-700">від {issueDateLong}</p>
+        </div>
 
-        <div className="space-y-6 p-6 sm:p-10 print:p-6">
-          {/* Header: Brand + Invoice Number */}
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
-            <div className="flex items-center gap-4">
-              {org.logo_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={org.logo_url}
-                  alt={org.name}
-                  className="h-14 w-14 rounded-2xl object-cover"
-                />
-              ) : (
-                <div
-                  className="flex h-14 w-14 items-center justify-center rounded-2xl text-xl font-black text-white"
-                  style={{ backgroundColor: org.primary_color }}
-                >
-                  {org.name.slice(0, 1).toUpperCase()}
-                </div>
+        {/* Supplier & Payer */}
+        <div className="mt-5 space-y-4 border-b border-slate-200 pb-5 text-sm">
+          <div className="grid grid-cols-1 gap-1 sm:grid-cols-[150px_1fr] sm:gap-4">
+            <div className="font-bold text-slate-900">Постачальник:</div>
+            <div className="space-y-0.5 text-slate-900">
+              <p className="font-bold uppercase">
+                {req.fop_name || org.name}
+              </p>
+              {req.edrpou && <p>Код отримувача: {req.edrpou}</p>}
+              {req.iban && <p className="break-all">Рахунок IBAN: {req.iban}</p>}
+              {req.bank_name && <p>Назва банку: {req.bank_name}</p>}
+              {req.address && <p>Адреса: {req.address}</p>}
+              {req.phone && <p>Тел.: {req.phone}</p>}
+              {!hasRequisites && (
+                <p className="text-xs text-amber-700 print:hidden">
+                  Заповніть ФОП, ЄДРПОУ, IBAN та банк у Налаштуваннях компанії.
+                </p>
               )}
-              <div>
-                <h2 className="text-xl font-black tracking-tight text-slate-900">
-                  {org.name}
-                </h2>
-                {req.address && (
-                  <p className="text-xs text-slate-500">{req.address}</p>
-                )}
-                {req.phone && (
-                  <p className="text-xs text-slate-500">Тел.: {req.phone}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="text-left sm:text-right">
-              <p
-                className="text-xs font-extrabold uppercase tracking-widest"
-                style={{ color: org.primary_color }}
-              >
-                Рахунок на оплату
-              </p>
-              <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900">
-                № {order.order_number}
-              </h1>
-              <p className="mt-0.5 text-xs font-medium text-slate-500">
-                від {issueDate} р.
-              </p>
             </div>
           </div>
 
-          {/* Supplier & Payer Requisites */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
-              <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                Постачальник (Отримувач)
-              </p>
-              <p className="text-sm font-bold text-slate-900">
-                {req.fop_name || org.name}
-              </p>
-              <div className="mt-2 space-y-1 text-slate-700">
-                {req.edrpou && (
-                  <p>
-                    <span className="text-slate-500">ЄДРПОУ / ІПН: </span>
-                    <span className="font-mono font-semibold">{req.edrpou}</span>
-                  </p>
-                )}
-                {req.iban && (
-                  <p className="break-all">
-                    <span className="text-slate-500">IBAN: </span>
-                    <span className="font-mono font-semibold">{req.iban}</span>
-                  </p>
-                )}
-                {req.bank_name && (
-                  <p>
-                    <span className="text-slate-500">Банк: </span>
-                    {req.bank_name}
-                  </p>
-                )}
-                {!req.fop_name && !req.edrpou && !req.iban && (
-                  <p className="text-amber-700">
-                    Реквізити ФОП/IBAN не заповнені в Налаштуваннях компанії.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
-              <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                Платник (Замовник)
-              </p>
-              <p className="text-sm font-bold text-slate-900">
+          <div className="grid grid-cols-1 gap-1 sm:grid-cols-[150px_1fr] sm:gap-4">
+            <div className="font-bold text-slate-900">Платник:</div>
+            <div className="space-y-0.5 text-slate-900">
+              <p className="font-bold">
                 {order.client?.company_name ||
                   order.client?.contact_person ||
                   'Кінцевий споживач'}
               </p>
-              <div className="mt-2 space-y-1 text-slate-700">
-                {order.client?.company_name && order.client?.contact_person && (
-                  <p>
-                    <span className="text-slate-500">Контакт: </span>
-                    {order.client.contact_person}
-                  </p>
-                )}
-                {order.client?.phone && (
-                  <p>
-                    <span className="text-slate-500">Телефон: </span>
-                    <span className="font-mono">{order.client.phone}</span>
-                  </p>
-                )}
-                {order.client?.email && (
-                  <p>
-                    <span className="text-slate-500">Email: </span>
-                    {order.client.email}
-                  </p>
-                )}
-                {order.delivery_city && (
-                  <p>
-                    <span className="text-slate-500">Місто: </span>
-                    {order.delivery_city}
-                  </p>
-                )}
-              </div>
+              {order.client?.company_name && order.client?.contact_person && (
+                <p>{order.client.contact_person}</p>
+              )}
+              {order.client?.phone && <p>Тел.: {order.client.phone}</p>}
             </div>
           </div>
+        </div>
 
-          {/* Items Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-y-2 border-slate-200 bg-slate-50 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                  <th className="px-3 py-2.5">№</th>
-                  <th className="px-3 py-2.5">Найменування товару / послуги</th>
-                  <th className="px-3 py-2.5 text-right">К-сть</th>
-                  <th className="px-3 py-2.5 text-right">Ціна ({currency})</th>
-                  <th className="px-3 py-2.5 text-right">Сума ({currency})</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {items.map((item, idx) => {
-                  const lineTotal = item.qty * item.unit_price;
-                  const attrText = item.attributes
-                    ? Object.entries(item.attributes)
-                        .filter(([, v]) => Boolean(v))
-                        .map(([k, v]) => `${k}: ${v}`)
-                        .join(' • ')
-                    : '';
-                  return (
-                    <tr key={item.id}>
-                      <td className="px-3 py-3 font-mono text-slate-500">
-                        {idx + 1}
-                      </td>
-                      <td className="px-3 py-3">
-                        <p className="font-bold text-slate-900">{item.name}</p>
-                        {attrText && (
-                          <p className="mt-0.5 text-[11px] text-slate-500">
-                            {attrText}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-right font-mono">
-                        {item.qty}
-                      </td>
-                      <td className="px-3 py-3 text-right font-mono">
-                        {item.unit_price.toFixed(2)}
-                      </td>
-                      <td className="px-3 py-3 text-right font-mono font-bold text-slate-900">
-                        {lineTotal.toFixed(2)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        {/* Items Table */}
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-slate-100 text-slate-900">
+                <th className="border border-slate-300 px-3 py-2 text-center font-bold">
+                  №
+                </th>
+                <th className="border border-slate-300 px-3 py-2 font-bold">
+                  Назва товару/послуги
+                </th>
+                <th className="border border-slate-300 px-3 py-2 text-center font-bold">
+                  К-сть
+                </th>
+                <th className="border border-slate-300 px-3 py-2 text-right font-bold">
+                  Ціна
+                </th>
+                <th className="border border-slate-300 px-3 py-2 text-right font-bold">
+                  Сума
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item, idx) => {
+                const lineTotal = item.qty * item.unit_price;
+                const attrText = item.attributes
+                  ? Object.entries(item.attributes)
+                      .filter(([, v]) => Boolean(v))
+                      .map(([, v]) => v)
+                      .join(', ')
+                  : '';
+                return (
+                  <tr key={item.id}>
+                    <td className="border border-slate-300 px-3 py-2 text-center">
+                      {idx + 1}
+                    </td>
+                    <td className="border border-slate-300 px-3 py-2">
+                      {item.name}
+                      {attrText ? `, ${attrText}` : ''}
+                    </td>
+                    <td className="border border-slate-300 px-3 py-2 text-center">
+                      {item.qty}
+                    </td>
+                    <td className="border border-slate-300 px-3 py-2 text-right font-mono">
+                      {item.unit_price.toFixed(2)}
+                    </td>
+                    <td className="border border-slate-300 px-3 py-2 text-right font-mono">
+                      {lineTotal.toFixed(2)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
-          {/* Totals & Payment Purpose */}
-          <div className="flex flex-col justify-between gap-4 border-t border-slate-200 pt-5 sm:flex-row sm:items-end">
-            <div className="space-y-1.5 text-xs text-slate-600">
-              <p>
-                <span className="font-semibold text-slate-800">
-                  Призначення платежу:{' '}
-                </span>
-                Оплата за замовлення №{order.order_number} від {issueDate} р.
-              </p>
-              {req.tax_note && (
-                <p className="text-[11px] text-slate-500">{req.tax_note}</p>
-              )}
-              {order.notes && (
-                <p className="text-[11px] text-slate-500">
-                  Коментар: {order.notes}
-                </p>
-              )}
-            </div>
+        {/* Totals */}
+        <div className="mt-4 border-b-2 border-slate-900 pb-4 text-right text-sm">
+          <p className="font-extrabold text-slate-950">
+            Всього до сплати: {order.total_amount.toFixed(2)} {currencyWord}
+          </p>
+          <p className="mt-0.5 font-bold text-slate-900">
+            В тому числі ПДВ: 0.00 {currencyWord}
+          </p>
+          {paidAmount > 0 && (
+            <p className="mt-1 text-xs font-semibold text-slate-700">
+              Сплачено: {paidAmount.toFixed(2)} {currencyWord} • Залишок до сплати:{' '}
+              {remaining.toFixed(2)} {currencyWord}
+            </p>
+          )}
+        </div>
 
-            <div className="min-w-[230px] space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500">Загальна сума:</span>
-                <span className="font-mono text-base font-black text-slate-900">
-                  {order.total_amount.toFixed(2)} {currency}
-                </span>
-              </div>
-              {paidAmount > 0 && (
-                <>
-                  <div className="flex items-center justify-between text-emerald-700">
-                    <span>Вже сплачено:</span>
-                    <span className="font-mono font-bold">
-                      {paidAmount.toFixed(2)} {currency}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 font-bold text-slate-900">
-                    <span>До сплати:</span>
-                    <span className="font-mono text-sm">
-                      {remaining.toFixed(2)} {currency}
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
+        {/* Summary in words */}
+        <div className="mt-4 space-y-1 text-xs sm:text-sm">
+          <p className="font-bold text-slate-900">
+            Всього позицій {items.length}, на суму {order.total_amount.toFixed(2)}{' '}
+            {currencyWord}.
+          </p>
+          {amountWords && (
+            <p className="font-bold text-slate-900">{amountWords}</p>
+          )}
+          {req.tax_note && (
+            <p className="pt-1 text-xs text-slate-600">{req.tax_note}</p>
+          )}
+        </div>
 
-          {/* Signature footer */}
-          <div className="flex items-center justify-between border-t border-dashed border-slate-200 pt-6 text-[11px] text-slate-400">
-            <span>Виписано в системі {org.name}</span>
-            <span>Рахунок дійсний протягом 3 банківських днів</span>
-          </div>
+        {/* Signatures */}
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-6 text-xs sm:text-sm">
+          <p>
+            Відпустив ________________________
+            {shortSigner ? ` (${shortSigner})` : ''}
+          </p>
+          <p>Отримав ________________________</p>
         </div>
       </div>
     </div>
