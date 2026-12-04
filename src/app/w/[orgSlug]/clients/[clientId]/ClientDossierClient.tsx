@@ -28,28 +28,93 @@ import {
   Truck,
   User,
   Edit3,
+  Clock,
+  CalendarClock,
+  Send,
+  Plus,
 } from 'lucide-react';
+
+interface InteractionRow {
+  id: string;
+  channel: string;
+  direction: string;
+  outcome: string | null;
+  summary: string;
+  next_follow_up_at: string | null;
+  created_at: string;
+}
+
+interface LinkedLeadRow {
+  id: string;
+  status: string;
+  notes: string | null;
+  last_called_at: string | null;
+  attempts_count: number;
+  created_at: string;
+}
+
+const CHANNEL_META: Record<string, { label: string; badgeCls: string }> = {
+  call: {
+    label: 'Дзвінок',
+    badgeCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  },
+  telegram: {
+    label: 'Telegram',
+    badgeCls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  },
+  viber: {
+    label: 'Viber',
+    badgeCls: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  },
+  email: {
+    label: 'Email',
+    badgeCls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  },
+  meeting: {
+    label: 'Зустріч',
+    badgeCls: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+  },
+  note: {
+    label: 'Нотатка',
+    badgeCls: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+  },
+};
 
 export default function ClientDossierClient({
   org,
+  currentUserId,
   initialClient,
   orders,
   statuses,
   canViewCost,
   canDelete,
   campaigns = [],
+  initialInteractions = [],
+  linkedLeads = [],
+  paidTotal = 0,
 }: {
   org: Organization;
+  currentUserId: string;
   initialClient: ClientRecord;
   orders: OrderRecord[];
   statuses: OrderStatus[];
   canViewCost: boolean;
   canDelete: boolean;
   campaigns?: Array<{ id: string; name: string }>;
+  initialInteractions?: InteractionRow[];
+  linkedLeads?: LinkedLeadRow[];
+  paidTotal?: number;
 }) {
   const router = useRouter();
   const [client, setClient] = useState<ClientRecord>(initialClient);
-  const [tab, setTab] = useState<'overview' | 'orders' | 'edit'>('overview');
+  const [tab, setTab] = useState<'overview' | 'timeline' | 'orders' | 'edit'>('overview');
+  const [interactions, setInteractions] = useState<InteractionRow[]>(initialInteractions);
+  const [logChannel, setLogChannel] = useState<'call' | 'telegram' | 'viber' | 'email' | 'meeting' | 'note'>('call');
+  const [logOutcome, setLogOutcome] = useState('Домовились');
+  const [logSummary, setLogSummary] = useState('');
+  const [logFollowUp, setLogFollowUp] = useState('');
+  const [savingLog, setSavingLog] = useState(false);
+  const [logError, setLogError] = useState<string | null>(null);
 
   // Quick notes state
   const [quickNotes, setQuickNotes] = useState(initialClient.notes || '');
@@ -89,6 +154,67 @@ export default function ClientDossierClient({
     0
   );
   const avgCheck = orders.length > 0 ? totalRevenue / orders.length : 0;
+  const debtAmount = Math.max(0, totalRevenue - paidTotal);
+
+  const lastCommAt =
+    client.last_contacted_at ||
+    interactions[0]?.created_at ||
+    linkedLeads.find((l) => l.last_called_at)?.last_called_at ||
+    null;
+
+  async function handleLogInteraction(e: React.FormEvent) {
+    e.preventDefault();
+    if (!logSummary.trim()) return;
+    setSavingLog(true);
+    setLogError(null);
+    const nowIso = new Date().toISOString();
+    const followUpIso = logFollowUp
+      ? new Date(logFollowUp).toISOString()
+      : null;
+
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('client_interactions')
+      .insert({
+        org_id: org.id,
+        client_id: client.id,
+        user_id: currentUserId,
+        channel: logChannel,
+        direction: 'outbound',
+        outcome: logOutcome.trim() || null,
+        summary: logSummary.trim(),
+        next_follow_up_at: followUpIso,
+      })
+      .select('id, channel, direction, outcome, summary, next_follow_up_at, created_at')
+      .single();
+
+    if (error) {
+      setLogError(error.message);
+      setSavingLog(false);
+      return;
+    }
+
+    await supabase
+      .from('clients')
+      .update({
+        last_contacted_at: nowIso,
+        ...(followUpIso ? { next_follow_up_at: followUpIso } : {}),
+        updated_at: nowIso,
+      })
+      .eq('id', client.id);
+
+    if (data) {
+      setInteractions((prev) => [data as InteractionRow, ...prev]);
+      setClient((prev) => ({
+        ...prev,
+        last_contacted_at: nowIso,
+        next_follow_up_at: followUpIso || prev.next_follow_up_at,
+      }));
+      setLogSummary('');
+      setLogFollowUp('');
+    }
+    setSavingLog(false);
+  }
 
   const initials = client.contact_person
     .split(' ')
@@ -268,44 +394,114 @@ export default function ClientDossierClient({
         </div>
       </div>
 
-      {/* 3 Financial KPI Cards (LTV, Orders, Avg Check) */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
-        <div className="ios-glass rounded-[24px] p-4 sm:p-5">
+      {/* 5 Pro CRM KPI Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="ios-glass rounded-[24px] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Оборот (LTV)
             </span>
             <TrendingUp className="hidden h-4 w-4 text-emerald-500 sm:block" />
           </div>
-          <p className="mt-2 text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:text-2xl">
+          <p className="mt-1.5 text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:text-xl">
             {totalRevenue.toLocaleString('uk-UA', { maximumFractionDigits: 0 })}{' '}
             {currencySymbol}
           </p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {orders.length} замовл. • сер. {avgCheck.toLocaleString('uk-UA', { maximumFractionDigits: 0 })} {currencySymbol}
+          </p>
         </div>
 
-        <div className="ios-glass rounded-[24px] p-4 sm:p-5">
+        <div className="ios-glass rounded-[24px] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Сплачено / Борг
+            </span>
+            <Receipt className="hidden h-4 w-4 text-slate-400 sm:block" />
+          </div>
+          <p className="mt-1.5 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-xl">
+            {paidTotal.toLocaleString('uk-UA', { maximumFractionDigits: 0 })}{' '}
+            {currencySymbol}
+          </p>
+          <p
+            className={`mt-0.5 text-[11px] font-semibold ${
+              debtAmount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'
+            }`}
+          >
+            {debtAmount > 0
+              ? `Борг: ${debtAmount.toLocaleString('uk-UA', { maximumFractionDigits: 0 })} ${currencySymbol}`
+              : 'Боргів немає'}
+          </p>
+        </div>
+
+        <div className="ios-glass rounded-[24px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Замовлень
             </span>
             <ShoppingCart className="hidden h-4 w-4 text-slate-400 sm:block" />
           </div>
-          <p className="mt-2 text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:text-2xl">
+          <p className="mt-1.5 text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:text-xl">
             {orders.length}
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {orders[0]
+              ? `Ост.: ${new Date(orders[0].created_at).toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv' })}`
+              : 'Ще не було'}
           </p>
         </div>
 
-        <div className="ios-glass rounded-[24px] p-4 sm:p-5">
+        <div className="ios-glass rounded-[24px] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
-              Середній чек
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Остання комунікація
             </span>
-            <Receipt className="hidden h-4 w-4 text-slate-400 sm:block" />
+            <Clock className="hidden h-4 w-4 text-indigo-500 sm:block" />
           </div>
-          <p className="mt-2 text-lg font-bold tabular-nums text-slate-900 dark:text-white sm:text-2xl">
-            {avgCheck.toLocaleString('uk-UA', { maximumFractionDigits: 0 })}{' '}
-            {currencySymbol}
+          <p className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white sm:text-base">
+            {lastCommAt
+              ? new Date(lastCommAt).toLocaleString('uk-UA', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  timeZone: 'Europe/Kyiv',
+                })
+              : 'Ще не було'}
           </p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {interactions[0]
+              ? CHANNEL_META[interactions[0].channel]?.label || interactions[0].channel
+              : `${interactions.length + linkedLeads.length} дотиків`}
+          </p>
+        </div>
+
+        <div className="ios-glass col-span-2 rounded-[24px] p-4 sm:col-span-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Наступний контакт
+            </span>
+            <CalendarClock className="hidden h-4 w-4 text-amber-500 sm:block" />
+          </div>
+          <p className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white sm:text-base">
+            {client.next_follow_up_at
+              ? new Date(client.next_follow_up_at).toLocaleString('uk-UA', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  timeZone: 'Europe/Kyiv',
+                })
+              : 'Не заплановано'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setTab('timeline')}
+            className="mt-0.5 text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          >
+            + Записати контакт
+          </button>
         </div>
       </div>
 
@@ -321,6 +517,17 @@ export default function ClientDossierClient({
           }`}
         >
           Профіль і Доставка
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('timeline')}
+          className={`shrink-0 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
+            tab === 'timeline'
+              ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+          }`}
+        >
+          Комунікації ({interactions.length + linkedLeads.length})
         </button>
         <button
           type="button"
@@ -421,6 +628,62 @@ export default function ClientDossierClient({
                 </span>
               </div>
             </div>
+
+            {client.phone && (
+              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
+                <a
+                  href={`tel:${client.phone}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  <Phone className="h-3 w-3" /> Подзвонити
+                </a>
+                <a
+                  href={`viber://chat?number=${encodeURIComponent(client.phone.replace(/[^\d+]/g, ''))}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700"
+                >
+                  <MessageCircle className="h-3 w-3" /> Viber
+                </a>
+                {client.telegram_username && (
+                  <a
+                    href={`https://t.me/${client.telegram_username.replace('@', '')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-600"
+                  >
+                    <Send className="h-3 w-3" /> Telegram
+                  </a>
+                )}
+              </div>
+            )}
+
+            {(client.client_type === 'b2b' ||
+              client.edrpou ||
+              client.iban ||
+              client.legal_address) && (
+              <div className="space-y-1.5 rounded-2xl border border-amber-200/70 bg-amber-50/50 p-3.5 text-xs dark:border-amber-500/20 dark:bg-amber-500/5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                  B2B Реквізити
+                </p>
+                {client.edrpou && (
+                  <p>
+                    <span className="text-slate-500">ЄДРПОУ / ІПН: </span>
+                    <span className="font-mono font-semibold">{client.edrpou}</span>
+                  </p>
+                )}
+                {client.iban && (
+                  <p className="break-all">
+                    <span className="text-slate-500">IBAN: </span>
+                    <span className="font-mono font-semibold">{client.iban}</span>
+                  </p>
+                )}
+                {client.legal_address && (
+                  <p>
+                    <span className="text-slate-500">Юр. адреса: </span>
+                    {client.legal_address}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Quick Notes */}
@@ -466,7 +729,171 @@ export default function ClientDossierClient({
         </div>
       )}
 
-      {/* TAB 2: ORDER HISTORY */}
+      {/* TAB 2: COMMUNICATIONS TIMELINE */}
+      {tab === 'timeline' && (
+        <div className="grid gap-4 lg:grid-cols-12">
+          <form
+            onSubmit={handleLogInteraction}
+            className="ios-glass space-y-3 rounded-[26px] p-5 lg:col-span-5"
+          >
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+              <Plus className="h-4 w-4 text-indigo-500" />
+              Зафіксувати комунікацію
+            </h2>
+            {logError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                {logError}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                ['call', 'telegram', 'viber', 'email', 'meeting', 'note'] as const
+              ).map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => setLogChannel(ch)}
+                  className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition ${
+                    logChannel === ch
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300'
+                  }`}
+                >
+                  {CHANNEL_META[ch].label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {['Домовились', 'Передзвонити', 'Надіслано КП', 'Недодзвон', 'Відмова'].map(
+                (out) => (
+                  <button
+                    key={out}
+                    type="button"
+                    onClick={() => setLogOutcome(out)}
+                    className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold transition ${
+                      logOutcome === out
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                        : 'bg-white/70 text-slate-500 dark:bg-white/5 dark:text-slate-400'
+                    }`}
+                  >
+                    {out}
+                  </button>
+                )
+              )}
+            </div>
+
+            <textarea
+              required
+              rows={3}
+              value={logSummary}
+              onChange={(e) => setLogSummary(e.target.value)}
+              placeholder="Про що домовились з клієнтом..."
+              className={inputCls}
+            />
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Наступний контакт / нагадування (необов’язково)
+              </label>
+              <input
+                type="datetime-local"
+                value={logFollowUp}
+                onChange={(e) => setLogFollowUp(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingLog}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
+              style={{ backgroundColor: org.primary_color }}
+            >
+              {savingLog && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Зберегти в історію
+            </button>
+          </form>
+
+          <div className="ios-glass space-y-3 rounded-[26px] p-5 lg:col-span-7">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Стрічка подій та комунікацій
+            </h2>
+            {interactions.length === 0 && linkedLeads.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-400">
+                Історія комунікацій поки порожня. Зафіксуйте перший дзвінок або переписку зліва.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {interactions.map((it) => {
+                  const meta = CHANNEL_META[it.channel] || CHANNEL_META.note;
+                  return (
+                    <div
+                      key={it.id}
+                      className="rounded-2xl border border-white/70 bg-white/60 p-3.5 text-xs dark:border-white/10 dark:bg-white/5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`rounded-lg px-2 py-0.5 text-[10px] font-bold ${meta.badgeCls}`}
+                          >
+                            {meta.label}
+                          </span>
+                          {it.outcome && (
+                            <span className="rounded-lg bg-slate-900/5 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-300">
+                              {it.outcome}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(it.created_at).toLocaleString('uk-UA', {
+                            timeZone: 'Europe/Kyiv',
+                          })}
+                        </span>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-slate-800 dark:text-slate-200">
+                        {it.summary}
+                      </p>
+                      {it.next_follow_up_at && (
+                        <p className="mt-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                          Наступний контакт:{' '}
+                          {new Date(it.next_follow_up_at).toLocaleString('uk-UA', {
+                            timeZone: 'Europe/Kyiv',
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+                {linkedLeads.map((lead) => (
+                  <div
+                    key={lead.id}
+                    className="rounded-2xl border border-indigo-200/70 bg-indigo-50/40 p-3.5 text-xs dark:border-indigo-500/20 dark:bg-indigo-500/5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-lg bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                        Холодний обдзвін • {lead.attempts_count} спроб
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {new Date(
+                          lead.last_called_at || lead.created_at
+                        ).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' })}
+                      </span>
+                    </div>
+                    {lead.notes && (
+                      <p className="mt-1.5 text-slate-700 dark:text-slate-300">
+                        {lead.notes}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: ORDER HISTORY */}
       {tab === 'orders' && (
         <div className="ios-glass overflow-hidden rounded-[26px]">
           {orders.length === 0 ? (

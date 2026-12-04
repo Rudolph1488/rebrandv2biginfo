@@ -10,7 +10,7 @@ export default async function ClientDossierPage({
   params: Promise<{ orgSlug: string; clientId: string }>;
 }) {
   const { orgSlug, clientId } = await params;
-  const { org, isAdmin, permissions } = await requireOrgAccess(orgSlug);
+  const { org, user, isAdmin, permissions } = await requireOrgAccess(orgSlug);
 
   if (!isAdmin && !permissions.clients) {
     redirect(`/w/${org.slug}`);
@@ -19,7 +19,14 @@ export default async function ClientDossierPage({
   const canViewCost = isAdmin || permissions.view_cost_price;
   const supabase = await createClient();
 
-  const [clientRes, ordersRes, statusesRes, campaignsRes] = await Promise.all([
+  const [
+    clientRes,
+    ordersRes,
+    statusesRes,
+    campaignsRes,
+    interactionsRes,
+    linkedLeadsRes,
+  ] = await Promise.all([
     supabase
       .from('clients')
       .select('*')
@@ -46,21 +53,58 @@ export default async function ClientDossierPage({
           .eq('org_id', org.id)
           .order('created_at', { ascending: false })
       : Promise.resolve({ data: [] }),
+    supabase
+      .from('client_interactions')
+      .select('id, channel, direction, outcome, summary, next_follow_up_at, created_at')
+      .eq('org_id', org.id)
+      .eq('client_id', clientId)
+      .order('created_at', { ascending: false })
+      .limit(100),
+    supabase
+      .from('call_leads')
+      .select('id, status, notes, last_called_at, attempts_count, created_at')
+      .eq('org_id', org.id)
+      .eq('converted_client_id', clientId)
+      .order('created_at', { ascending: false })
+      .limit(20),
   ]);
 
   if (!clientRes.data) {
     notFound();
   }
 
+  const clientOrders = (ordersRes.data || []) as unknown as OrderRecord[];
+  let paidTotal = 0;
+  if (clientOrders.length > 0) {
+    const { data: txRows } = await supabase
+      .from('cashflow_transactions')
+      .select('amount')
+      .eq('org_id', org.id)
+      .eq('type', 'income')
+      .in(
+        'order_id',
+        clientOrders.map((o) => o.id)
+      );
+    paidTotal = (txRows || []).reduce((s, t) => s + Number(t.amount || 0), 0);
+  }
+
   return (
     <ClientDossierClient
       org={org}
+      currentUserId={user.id}
       initialClient={clientRes.data as ClientRecord}
-      orders={(ordersRes.data || []) as unknown as OrderRecord[]}
+      orders={clientOrders}
       statuses={(statusesRes.data || []) as OrderStatus[]}
       canViewCost={canViewCost}
       canDelete={isAdmin}
       campaigns={(campaignsRes.data || []) as Array<{ id: string; name: string }>}
+      initialInteractions={
+        interactionsRes.error ? [] : ((interactionsRes.data || []) as never[])
+      }
+      linkedLeads={
+        linkedLeadsRes.error ? [] : ((linkedLeadsRes.data || []) as never[])
+      }
+      paidTotal={paidTotal}
     />
   );
 }

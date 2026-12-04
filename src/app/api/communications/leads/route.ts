@@ -420,6 +420,44 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: updateErr.message }, { status: 500 });
       }
 
+      if (convertedClientId) {
+        const outcomeLabels: Record<string, string> = {
+          new: 'Новий',
+          no_answer: 'Недодзвон',
+          callback: 'Передзвонити',
+          interested: 'Цікавить / КП',
+          rejected: 'Відмова',
+          converted: 'Передано в клієнти',
+        };
+        try {
+          await Promise.all([
+            admin
+              .from('clients')
+              .update({
+                last_contacted_at: now,
+                ...(next_call_at ? { next_follow_up_at: next_call_at } : {}),
+              })
+              .eq('id', convertedClientId)
+              .eq('org_id', orgId),
+            admin.from('client_interactions').insert({
+              org_id: orgId,
+              client_id: convertedClientId,
+              user_id: ctx.user.id,
+              channel: 'call',
+              direction: 'outbound',
+              outcome: outcomeLabels[status] || status,
+              summary:
+                notes?.trim() ||
+                rejection_reason?.trim() ||
+                `Дзвінок з обдзвону: ${outcomeLabels[status] || status}`,
+              next_follow_up_at: next_call_at || null,
+            }),
+          ]);
+        } catch {
+          // ignore if 0022_client_interactions migration hasn't been applied yet
+        }
+      }
+
       return NextResponse.json({ ok: true, lead: updated });
     }
 
