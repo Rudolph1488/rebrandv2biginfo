@@ -1021,15 +1021,14 @@ export default function OrderDetailClient({
                           setPendingStage(st);
                         }
                       }}
-                      className={`group relative flex min-w-[116px] flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-3 py-2.5 text-xs font-semibold transition ${
-                        isCurrent
-                          ? 'text-white'
-                          : isDone
-                            ? 'bg-emerald-500/[0.06] text-emerald-700 hover:bg-emerald-500/[0.12] dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20'
-                            : isCancelled
-                              ? 'text-slate-400 hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-500/10 dark:hover:text-red-400'
-                              : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.04] dark:hover:text-white'
-                      }`}
+                      className={`group relative flex min-w-[116px] flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-3 py-2.5 text-xs font-semibold transition ${isCurrent
+                        ? 'text-white'
+                        : isDone
+                          ? 'bg-emerald-500/[0.06] text-emerald-700 hover:bg-emerald-500/[0.12] dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20'
+                          : isCancelled
+                            ? 'text-slate-400 hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-500/10 dark:hover:text-red-400'
+                            : 'text-slate-500 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.04] dark:hover:text-white'
+                        }`}
                       style={
                         isCurrent ? { backgroundColor: accent } : undefined
                       }
@@ -1048,11 +1047,10 @@ export default function OrderDetailClient({
                       </span>
                       {stageTimestamp && (isDone || isCurrent) && (
                         <span
-                          className={`font-mono text-[10px] font-medium tabular-nums ${
-                            isCurrent
-                              ? 'text-white/85'
-                              : 'text-emerald-700/75 dark:text-emerald-300/75'
-                          }`}
+                          className={`font-mono text-[10px] font-medium tabular-nums ${isCurrent
+                            ? 'text-white/85'
+                            : 'text-emerald-700/75 dark:text-emerald-300/75'
+                            }`}
                         >
                           {new Date(stageTimestamp).toLocaleString('uk-UA', {
                             timeZone: 'Europe/Kyiv',
@@ -1244,10 +1242,23 @@ export default function OrderDetailClient({
                       step="0.01"
                       value={item.unit_price}
                       onChange={(e) => {
+                        const numVal = Number(e.target.value) || 0;
+                        const brandingOnlyPrice =
+                          Number(
+                            recalcDetailItem(
+                              { ...item, base_price: 0 },
+                              item.selectedOptionIds,
+                              item.dtfZones
+                            ).unit_price
+                          ) || 0;
                         const next = [...items];
                         next[idx] = {
                           ...item,
                           unit_price: Number(e.target.value),
+                          base_price: Math.max(
+                            0,
+                            Number((numVal - brandingOnlyPrice).toFixed(2))
+                          ),
                         };
                         setItems(next);
                       }}

@@ -1734,17 +1734,34 @@ export default function OrdersClient({
                         value={item.unitPrice}
                         onChange={(e) => {
                           const raw = e.target.value;
+                          const numVal = raw === '' ? 0 : Number(raw);
+                          const brandingOnlyPrice =
+                            Number(
+                              recalcItemWithOptions(
+                                { ...item, basePrice: 0 },
+                                item.selectedOptionIds,
+                                item.dtfZones
+                              ).unitPrice
+                            ) || 0;
                           const next = [...items];
                           next[idx] = {
                             ...item,
-                            unitPrice: raw === '' ? '' : Number(raw),
+                            unitPrice: raw === '' ? '' : numVal,
+                            basePrice: Math.max(
+                              0,
+                              Number((numVal - brandingOnlyPrice).toFixed(2))
+                            ),
                           };
                           setItems(next);
                         }}
                         onBlur={() => {
                           if (item.unitPrice === '') {
                             const next = [...items];
-                            next[idx] = { ...item, unitPrice: 0 };
+                            next[idx] = {
+                              ...item,
+                              unitPrice: 0,
+                              basePrice: 0,
+                            };
                             setItems(next);
                           }
                         }}
