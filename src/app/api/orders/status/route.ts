@@ -5,6 +5,7 @@ import { sendOrgPushNotification } from '@/lib/push';
 import { recordAuditLog } from '@/lib/audit';
 import { extractMockupUrls } from '@/lib/mockups';
 import { validateStageTransition } from '@/lib/orderStageRules';
+import { orderStatusSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -13,12 +14,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { orgId, orderId, newStatusId, deadline } = (await request.json()) as {
-      orgId: string;
-      orderId: string;
-      newStatusId: string;
-      deadline?: string | null;
-    };
+    const body = await parseJsonBody(request, orderStatusSchema);
+    if (!body.ok) return body.response;
+    const { orgId, orderId, newStatusId, deadline } = body.data;
 
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
     const hasAccess =

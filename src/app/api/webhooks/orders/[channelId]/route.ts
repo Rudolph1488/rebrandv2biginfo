@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 import { sendOrgPushNotification } from '@/lib/push';
 
 function parseAmount(val: unknown): number {
@@ -246,6 +247,20 @@ export async function POST(
 ) {
   try {
     const { channelId } = await params;
+    const rl = checkRateLimit(
+      `webhook:${channelId}:${getClientIp(request)}`,
+      { limit: 120, windowMs: 60_000 }
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
     const admin = createAdminClient();
 
     const { data: channel, error: chErr } = await admin

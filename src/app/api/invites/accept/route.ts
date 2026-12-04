@@ -1,13 +1,28 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { inviteAcceptSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
   try {
-    const { token, fullName, password } = await request.json();
-    if (!token) {
-      return NextResponse.json({ error: 'Токен відсутній' }, { status: 400 });
+    const rl = checkRateLimit(`invite-accept:${getClientIp(request)}`, {
+      limit: 10,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Забагато спроб. Спробуйте через хвилину.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rl.retryAfterSeconds) },
+        }
+      );
     }
+
+    const parsed = await parseJsonBody(request, inviteAcceptSchema);
+    if (!parsed.ok) return parsed.response;
+    const { token, fullName, password } = parsed.data;
 
     const admin = createAdminClient();
     const { data: invite, error: inviteErr } = await admin

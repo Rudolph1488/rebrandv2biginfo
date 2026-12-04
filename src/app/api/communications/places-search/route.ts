@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { normalizePhoneDigits } from '@/lib/phone';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { parseJsonBody, placesSearchSchema } from '@/lib/validation/apiSchemas';
 
 interface GooglePlaceItem {
   id?: string;
@@ -21,13 +23,23 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { orgId, campaignId, query, city, category } = (await request.json()) as {
-      orgId: string;
-      campaignId: string;
-      query: string;
-      city?: string;
-      category?: string;
-    };
+    const rl = checkRateLimit(
+      `places-search:${ctx.user.id}:${getClientIp(request)}`,
+      { limit: 20, windowMs: 60_000 }
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Забагато запитів. Спробуйте за хвилину.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const parsed = await parseJsonBody(request, placesSearchSchema);
+    if (!parsed.ok) return parsed.response;
+    const { orgId, campaignId, query, city, category } = parsed.data;
 
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
     const hasAccess =
