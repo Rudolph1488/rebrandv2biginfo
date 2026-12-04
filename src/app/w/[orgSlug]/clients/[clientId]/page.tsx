@@ -19,7 +19,7 @@ export default async function ClientDossierPage({
   const canViewCost = isAdmin || permissions.view_cost_price;
   const supabase = await createClient();
 
-  const [clientRes, ordersRes, statusesRes] = await Promise.all([
+  const [clientRes, ordersRes, statusesRes, campaignsRes] = await Promise.all([
     supabase
       .from('clients')
       .select('*')
@@ -39,6 +39,13 @@ export default async function ClientDossierPage({
       .select('*')
       .eq('org_id', org.id)
       .order('position', { ascending: true }),
+    isAdmin
+      ? supabase
+          .from('call_campaigns')
+          .select('id, name')
+          .eq('org_id', org.id)
+          .order('created_at', { ascending: false })
+      : Promise.resolve({ data: [] }),
   ]);
 
   if (!clientRes.data) {
@@ -53,6 +60,7 @@ export default async function ClientDossierPage({
       statuses={(statusesRes.data || []) as OrderStatus[]}
       canViewCost={canViewCost}
       canDelete={isAdmin}
+      campaigns={(campaignsRes.data || []) as Array<{ id: string; name: string }>}
     />
   );
 }
