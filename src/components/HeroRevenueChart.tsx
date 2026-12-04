@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Calendar, Loader2, TrendingUp } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
 
 export interface DailyMetricPoint {
   date: string;
@@ -11,6 +13,7 @@ export interface DailyMetricPoint {
 }
 
 interface HeroRevenueChartProps {
+  orgId: string;
   data: DailyMetricPoint[];
   currencySymbol: string;
   primaryColor: string;
@@ -18,7 +21,7 @@ interface HeroRevenueChartProps {
 }
 
 type MetricKey = 'revenue' | 'margin' | 'count';
-type RangeDays = 7 | 14 | 30;
+type RangeMode = 7 | 14 | 30 | 'custom';
 
 function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
   if (points.length === 0) return '';
@@ -42,16 +45,117 @@ function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
 }
 
 export function HeroRevenueChart({
+  orgId,
   data,
   currencySymbol,
   primaryColor,
   canViewCost,
 }: HeroRevenueChartProps) {
-  const [range, setRange] = useState<RangeDays>(14);
+  const [range, setRange] = useState<RangeMode>(14);
   const [metric, setMetric] = useState<MetricKey>('revenue');
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const slice = useMemo(() => data.slice(-range), [data, range]);
+  const defaultFrom = data[Math.max(0, data.length - 14)]?.date || '';
+  const defaultTo = data[data.length - 1]?.date || '';
+  const [fromDate, setFromDate] = useState(defaultFrom);
+  const [toDate, setToDate] = useState(defaultTo);
+  const [customData, setCustomData] = useState<DailyMetricPoint[] | null>(null);
+  const [loadingCustom, setLoadingCustom] = useState(false);
+
+  useEffect(() => {
+    if (range !== 'custom' || !fromDate || !toDate) return;
+    if (fromDate > toDate) return;
+
+    let cancelled = false;
+    async function loadRange() {
+      setLoadingCustom(true);
+      try {
+        const supabase = createClient();
+        const startIso = new Date(`${fromDate}T00:00:00`).toISOString();
+        const endIso = new Date(`${toDate}T23:59:59.999`).toISOString();
+
+        const { data: rows } = await supabase
+          .from('orders')
+          .select('created_at, total_amount, total_cost')
+          .eq('org_id', orgId)
+          .gte('created_at', startIso)
+          .lte('created_at', endIso);
+
+        if (cancelled) return;
+
+        const buckets = new Map<
+          string,
+          { revenue: number; margin: number; count: number }
+        >();
+        for (const ord of rows || []) {
+          const key = new Date(ord.created_at).toISOString().slice(0, 10);
+          const prev = buckets.get(key) || { revenue: 0, margin: 0, count: 0 };
+          const amt = Number(ord.total_amount || 0);
+          const cost = Number(ord.total_cost || 0);
+          buckets.set(key, {
+            revenue: prev.revenue + amt,
+            margin: prev.margin + (amt - cost),
+            count: prev.count + 1,
+          });
+        }
+
+        const start = new Date(`${fromDate}T00:00:00`);
+        const end = new Date(`${toDate}T00:00:00`);
+        const series: DailyMetricPoint[] = [];
+        const cur = new Date(start);
+        let guard = 0;
+        while (cur <= end && guard < 366) {
+          const key = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+          const label = cur.toLocaleDateString('uk-UA', {
+            day: '2-digit',
+            month: '2-digit',
+          });
+          const b = buckets.get(key) || { revenue: 0, margin: 0, count: 0 };
+          series.push({
+            date: key,
+            label,
+            revenue: b.revenue,
+            margin: b.margin,
+            count: b.count,
+          });
+          cur.setDate(cur.getDate() + 1);
+          guard += 1;
+        }
+
+        setCustomData(series);
+        setActiveIndex(null);
+      } finally {
+        if (!cancelled) setLoadingCustom(false);
+      }
+    }
+
+    loadRange();
+    return () => {
+      cancelled = true;
+    };
+  }, [range, fromDate, toDate, orgId]);
+
+  const slice = useMemo(() => {
+    if (range === 'custom') {
+      return customData ?? data.slice(-14);
+    }
+    return data.slice(-range);
+  }, [data, range, customData]);
+
+  const rangeTotals = useMemo(() => {
+    const revenue = slice.reduce((sum, d) => sum + d.revenue, 0);
+    const margin = slice.reduce((sum, d) => sum + d.margin, 0);
+    const count = slice.reduce((sum, d) => sum + d.count, 0);
+    const marginPct = revenue > 0 ? Math.round((margin / revenue) * 100) : 0;
+    return { revenue, margin, count, marginPct };
+  }, [slice]);
+
+  const rangeLabel =
+    range === 'custom'
+      ? slice.length > 0
+        ? `${slice[0].label} – ${slice[slice.length - 1].label}`
+        : 'Обраний період'
+      : `за ${range} днів`;
 
   const width = 560;
   const height = 128;
@@ -121,6 +225,7 @@ export function HeroRevenueChart({
   };
 
   return (
+    <>
     <div className="relative mt-5 rounded-2xl border border-white/60 bg-white/45 p-3.5 lg:backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04]">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1 rounded-xl bg-slate-900/[0.04] p-0.5 dark:bg-white/[0.06]">
@@ -171,7 +276,7 @@ export function HeroRevenueChart({
             </div>
           )}
           <div className="flex items-center gap-0.5 rounded-xl bg-slate-900/[0.04] p-0.5 dark:bg-white/[0.06]">
-            {([7, 14, 30] as RangeDays[]).map((d) => (
+            {([7, 14, 30] as const).map((d) => (
               <button
                 key={d}
                 type="button"
@@ -188,9 +293,51 @@ export function HeroRevenueChart({
                 {d}д
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                setRange('custom');
+                setActiveIndex(null);
+              }}
+              title="Обрати власний період"
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition ${
+                range === 'custom'
+                  ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              <Calendar className="h-3 w-3" />
+              <span className="hidden sm:inline">Період</span>
+            </button>
           </div>
         </div>
       </div>
+
+      {range === 'custom' && (
+        <div className="mb-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/70 bg-white/60 px-2.5 py-2 text-[11px] dark:border-white/10 dark:bg-white/[0.04]">
+          <span className="font-semibold text-slate-500 dark:text-slate-400">
+            Період:
+          </span>
+          <input
+            type="date"
+            value={fromDate}
+            max={toDate || undefined}
+            onChange={(e) => setFromDate(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-800 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-[#131722] dark:text-white"
+          />
+          <span className="text-slate-400">—</span>
+          <input
+            type="date"
+            value={toDate}
+            min={fromDate || undefined}
+            onChange={(e) => setToDate(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-800 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-[#131722] dark:text-white"
+          />
+          {loadingCustom && (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-500" />
+          )}
+        </div>
+      )}
 
       <div className="relative h-28 w-full transform-gpu select-none sm:h-32">
         <svg
@@ -302,5 +449,51 @@ export function HeroRevenueChart({
         <span>{slice[slice.length - 1]?.label}</span>
       </div>
     </div>
+
+    <div className="relative mt-5 grid gap-4 border-t border-slate-900/[0.06] pt-5 dark:border-white/10 sm:grid-cols-2">
+      <div>
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
+          Виручка ({rangeLabel}) • {rangeTotals.count} замовл.
+        </p>
+        <p className="mt-1.5 font-mono text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+          {rangeTotals.revenue.toLocaleString('uk-UA', {
+            maximumFractionDigits: 0,
+          })}{' '}
+          <span className="text-xl font-bold text-slate-400">
+            {currencySymbol}
+          </span>
+        </p>
+      </div>
+
+      {canViewCost && (
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Чиста маржа ({rangeLabel})
+          </p>
+          <div className="mt-1.5 flex items-baseline gap-2.5">
+            <p
+              className={`font-mono text-3xl font-extrabold tracking-tight sm:text-4xl ${
+                rangeTotals.margin >= 0
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-red-600 dark:text-red-400'
+              }`}
+            >
+              {rangeTotals.margin >= 0 ? '+' : ''}
+              {rangeTotals.margin.toLocaleString('uk-UA', {
+                maximumFractionDigits: 0,
+              })}{' '}
+              <span className="text-xl font-bold text-emerald-600/70 dark:text-emerald-500/80">
+                {currencySymbol}
+              </span>
+            </p>
+            <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              {rangeTotals.marginPct}%
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+    </>
   );
 }
