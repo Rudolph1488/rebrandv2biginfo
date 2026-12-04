@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import NovaPoshtaPicker from '@/components/NovaPoshtaPicker';
 import type { ClientRecord, Organization } from '@/types/crm';
 import {
   Search,
@@ -757,28 +758,16 @@ export default function ClientsClient({
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Місто (НП)
-                  </label>
-                  <input
-                    value={npCity}
-                    onChange={(e) => setNpCity(e.target.value)}
-                    placeholder="Київ"
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Відділення / Поштомат
-                  </label>
-                  <input
-                    value={npWarehouse}
-                    onChange={(e) => setNpWarehouse(e.target.value)}
-                    placeholder="Відділення №5"
-                    className={inputCls}
-                  />
-                </div>
+                <NovaPoshtaPicker
+                  orgId={org.id}
+                  city={npCity}
+                  warehouse={npWarehouse}
+                  onCityChange={setNpCity}
+                  onWarehouseChange={setNpWarehouse}
+                  cityLabel="Місто (НП)"
+                  warehouseLabel="Відділення / Поштомат"
+                  inputClassName={inputCls}
+                />
               </div>
 
               <div>

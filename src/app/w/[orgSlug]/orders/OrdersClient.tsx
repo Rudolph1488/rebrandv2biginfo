@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import NovaPoshtaPicker from '@/components/NovaPoshtaPicker';
 import { compressMockupToWebp } from '@/lib/compressImage';
 import { calculateDtfNesting } from '@/lib/dtfCalculator';
 import type {
@@ -255,16 +256,16 @@ export default function OrdersClient({
   const [items, setItems] = useState<DraftItem[]>(() =>
     prefillItem?.name
       ? [
-          {
-            ...emptyDraftItem(printZones[0]),
-            name: prefillItem.name,
-            qty: Math.max(1, prefillItem.qty || 1),
-            unitPrice: prefillItem.price ?? 0,
-            basePrice: prefillItem.price ?? 0,
-            unitCost: prefillItem.cost ?? 0,
-            baseCost: prefillItem.cost ?? 0,
-          },
-        ]
+        {
+          ...emptyDraftItem(printZones[0]),
+          name: prefillItem.name,
+          qty: Math.max(1, prefillItem.qty || 1),
+          unitPrice: prefillItem.price ?? 0,
+          basePrice: prefillItem.price ?? 0,
+          unitCost: prefillItem.cost ?? 0,
+          baseCost: prefillItem.cost ?? 0,
+        },
+      ]
       : [emptyDraftItem(printZones[0])]
   );
   const [uploadingMockupIdx, setUploadingMockupIdx] = useState<number | null>(
@@ -896,10 +897,10 @@ export default function OrdersClient({
                       style={
                         st
                           ? {
-                              backgroundColor: `${st.color}18`,
-                              color: st.color,
-                              borderColor: `${st.color}40`,
-                            }
+                            backgroundColor: `${st.color}18`,
+                            color: st.color,
+                            borderColor: `${st.color}40`,
+                          }
                           : undefined
                       }
                       className="max-w-[148px] truncate rounded-full border px-3 py-1 text-xs font-bold outline-none dark:bg-[#131722]"
@@ -947,15 +948,15 @@ export default function OrdersClient({
                       {ord.order_items.slice(0, 3).map((item) => {
                         const attrText = item.attributes
                           ? Object.entries(item.attributes)
-                              .filter(
-                                ([k, v]) =>
-                                  k !== 'Артикул' &&
-                                  k !== 'Макет' &&
-                                  k !== 'Макети' &&
-                                  String(v).trim() !== ''
-                              )
-                              .map(([k, v]) => `${k}: ${v}`)
-                              .join(' • ')
+                            .filter(
+                              ([k, v]) =>
+                                k !== 'Артикул' &&
+                                k !== 'Макет' &&
+                                k !== 'Макети' &&
+                                String(v).trim() !== ''
+                            )
+                            .map(([k, v]) => `${k}: ${v}`)
+                            .join(' • ')
                           : '';
                         return (
                           <div key={item.id} className="leading-snug">
@@ -1301,10 +1302,10 @@ export default function OrdersClient({
                             style={
                               st
                                 ? {
-                                    backgroundColor: `${st.color}18`,
-                                    color: st.color,
-                                    borderColor: `${st.color}40`,
-                                  }
+                                  backgroundColor: `${st.color}18`,
+                                  color: st.color,
+                                  borderColor: `${st.color}40`,
+                                }
                                 : undefined
                             }
                             className="rounded-full border px-3 py-1 text-xs font-bold outline-none dark:bg-[#131722]"
@@ -1822,17 +1823,16 @@ export default function OrdersClient({
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
-                <input
-                  value={deliveryCity}
-                  onChange={(e) => setDeliveryCity(e.target.value)}
-                  placeholder="Місто (НП)"
-                  className={inputCls}
-                />
-                <input
-                  value={deliveryWarehouse}
-                  onChange={(e) => setDeliveryWarehouse(e.target.value)}
-                  placeholder="Відділення НП"
-                  className={inputCls}
+                <NovaPoshtaPicker
+                  orgId={org.id}
+                  city={deliveryCity}
+                  warehouse={deliveryWarehouse}
+                  onCityChange={setDeliveryCity}
+                  onWarehouseChange={setDeliveryWarehouse}
+                  cityPlaceholder="Місто (НП)"
+                  warehousePlaceholder="Відділення НП"
+                  showLabels={false}
+                  inputClassName={inputCls}
                 />
                 <input
                   value={ttn}

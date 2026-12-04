@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import NovaPoshtaPicker from '@/components/NovaPoshtaPicker';
 import type {
   ClientRecord,
   OrderRecord,
@@ -653,27 +654,16 @@ export default function ClientDossierClient({
                 className={inputCls}
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                Місто (Нова Пошта)
-              </label>
-              <input
-                value={npCity}
-                onChange={(e) => setNpCity(e.target.value)}
-                className={inputCls}
+            <div className="sm:col-span-2 grid gap-4 sm:grid-cols-2">
+              <NovaPoshtaPicker
+                orgId={org.id}
+                city={npCity}
+                warehouse={npWarehouse}
+                onCityChange={setNpCity}
+                onWarehouseChange={setNpWarehouse}
+                inputClassName={inputCls}
               />
             </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-              Відділення / Поштомат
-            </label>
-            <input
-              value={npWarehouse}
-              onChange={(e) => setNpWarehouse(e.target.value)}
-              className={inputCls}
-            />
           </div>
 
           <div>
