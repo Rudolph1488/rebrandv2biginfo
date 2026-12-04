@@ -3,14 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import { compressMockupToWebp } from '@/lib/compressImage';
 import { calculateDtfNesting } from '@/lib/dtfCalculator';
 import {
   applyMockupUrlsToAttributes,
   extractMockupUrls,
 } from '@/lib/mockups';
-import { recordClientAuditLog } from '@/lib/clientAudit';
 import { StageConfirmModal } from './components/StageConfirmModal';
 import { DeleteOrderModal } from './components/DeleteOrderModal';
 import { InvoiceChoiceModal } from './components/InvoiceChoiceModal';
@@ -334,13 +332,19 @@ export default function OrderDetailClient({
     );
 
     if (target.id && !target.id.startsWith('new-')) {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from('order_items')
-        .update({ attributes: nextAttrs })
-        .eq('id', target.id);
-      if (error) {
-        setErrorMsg(`Не вдалося зберегти макет: ${error.message}`);
+      const res = await fetch(`/api/orders/${order.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_item_mockups',
+          orgId: org.id,
+          itemId: target.id,
+          attributes: nextAttrs,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setErrorMsg(`Не вдалося зберегти макет: ${json.error || 'Помилка'}`);
         return;
       }
       if (deletedUrl && deletedUrl.startsWith('/api/orders/mockup?path=')) {
@@ -482,188 +486,161 @@ export default function OrderDetailClient({
     setSavedMsg(false);
     setErrorMsg(null);
 
-    const supabase = createClient();
+    const validItems = items.filter((i) => i.name.trim());
+    const itemsPayload = validItems.map((i) => {
+      const attrs: Record<string, string> = {
+        ...(i.attributes || {}),
+      };
+      const method: BrandingMethod =
+        i.brandingMode === 'apparel'
+          ? i.apparelMethod
+          : i.brandingMode === 'sublimation'
+            ? 'sublimation'
+            : 'none';
+      if (method === 'dtf') attrs['Спосіб'] = 'DTF-друк';
+      else if (method === 'embroidery') attrs['Спосіб'] = 'Вишивка';
+      else if (method === 'sublimation') attrs['Спосіб'] = 'Сублімація';
+      else delete attrs['Спосіб'];
 
-    const { error: updErr } = await supabase
-      .from('orders')
-      .update({
-        warehouse_id: warehouseId || null,
+      const chosenNames =
+        i.brandingMode === 'apparel'
+          ? printOptions
+              .filter((o) => i.selectedOptionIds.includes(o.id))
+              .map((o) => o.name)
+          : [];
+      const dtfNames =
+        method === 'dtf'
+          ? i.dtfZones.map((z) => `${z.zone} (${z.widthCm}×${z.heightCm} см)`)
+          : [];
+      const allPrint = [...dtfNames, ...chosenNames];
+      if (allPrint.length > 0) attrs['Нанесення'] = allPrint.join(', ');
+      else delete attrs['Нанесення'];
+
+      const syncedAttrs = applyMockupUrlsToAttributes(
+        attrs,
+        i.mockupUrls.length > 0
+          ? i.mockupUrls
+          : i.mockupUrl.trim()
+            ? [i.mockupUrl.trim()]
+            : []
+      );
+
+      const qty = Math.max(1, Number(i.qty) || 1);
+      const itemBrandings: Array<{
+        method: 'dtf' | 'embroidery' | 'sublimation';
+        print_zone_id: string | null;
+        print_option_id: string | null;
+        zone_name: string;
+        width_cm?: number | null;
+        height_cm?: number | null;
+        roll_meters?: number | null;
+        film_cost_total?: number;
+        press_cost_total?: number;
+        unit_cost: number;
+        unit_price: number;
+      }> = [];
+
+      if (i.brandingMode === 'apparel' && i.apparelMethod === 'dtf') {
+        for (const z of i.dtfZones) {
+          const calc = calculateDtfNesting({
+            widthCm: z.widthCm,
+            heightCm: z.heightCm,
+            qty,
+            settings: org.dtf_settings,
+          });
+          itemBrandings.push({
+            method: 'dtf',
+            print_zone_id: z.printZoneId,
+            print_option_id: null,
+            zone_name: z.zone,
+            width_cm: z.widthCm,
+            height_cm: z.heightCm,
+            roll_meters: calc.meters,
+            film_cost_total: calc.filmCostTotal,
+            press_cost_total: Number((calc.pressCostPerUnit * qty).toFixed(2)),
+            unit_cost: calc.costPerUnit,
+            unit_price: calc.recommendedPricePerUnit,
+          });
+        }
+      }
+
+      if (i.brandingMode === 'apparel') {
+        for (const optId of i.selectedOptionIds) {
+          const opt = printOptions.find((o) => o.id === optId);
+          if (!opt) continue;
+          itemBrandings.push({
+            method: i.apparelMethod === 'embroidery' ? 'embroidery' : 'dtf',
+            print_zone_id: null,
+            print_option_id: opt.id,
+            zone_name: opt.name,
+            unit_cost: Number(opt.cost_price) || 0,
+            unit_price: Number(opt.price) || 0,
+          });
+        }
+      }
+
+      if (i.brandingMode === 'sublimation') {
+        itemBrandings.push({
+          method: 'sublimation',
+          print_zone_id: null,
+          print_option_id: null,
+          zone_name: 'Сублімація (макет)',
+          unit_cost: i.base_cost,
+          unit_price: i.base_price,
+        });
+      }
+
+      return {
+        product_id: i.product_id || null,
+        name: i.name.trim(),
+        qty,
+        unit_price: Number(i.unit_price) || 0,
+        unit_cost: Number(i.unit_cost) || 0,
+        attributes: syncedAttrs,
+        brandings: itemBrandings,
+      };
+    });
+
+    const res = await fetch(`/api/orders/${order.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save_order',
+        orgId: org.id,
+        warehouseId: warehouseId || null,
         ttn: ttn.trim() || null,
-        delivery_city: deliveryCity.trim() || null,
-        delivery_warehouse: deliveryWarehouse.trim() || null,
+        deliveryCity: deliveryCity.trim() || null,
+        deliveryWarehouse: deliveryWarehouse.trim() || null,
         notes: notes.trim() || null,
         deadline: deadline || null,
-        total_amount: totalAmount,
-        total_cost: totalCost,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', order.id);
+        totalAmount,
+        totalCost,
+        items: itemsPayload,
+      }),
+    });
+    const json = await res.json();
 
-    if (updErr) {
-      setErrorMsg(updErr.message);
+    if (!res.ok) {
+      setErrorMsg(json.error || 'Не вдалося зберегти замовлення');
       setSaving(false);
       return;
     }
 
-    await supabase.from('order_items').delete().eq('order_id', order.id);
-    const validItems = items.filter((i) => i.name.trim());
-    const nextBrandings: OrderItemBrandingRecord[] = [];
-    if (validItems.length > 0) {
-      const { data: insertedItems } = await supabase
-        .from('order_items')
-        .insert(
-          validItems.map((i) => {
-            const attrs: Record<string, string> = {
-              ...(i.attributes || {}),
-            };
-            const method: BrandingMethod =
-              i.brandingMode === 'apparel'
-                ? i.apparelMethod
-                : i.brandingMode === 'sublimation'
-                  ? 'sublimation'
-                  : 'none';
-            if (method === 'dtf') attrs['Спосіб'] = 'DTF-друк';
-            else if (method === 'embroidery') attrs['Спосіб'] = 'Вишивка';
-            else if (method === 'sublimation') attrs['Спосіб'] = 'Сублімація';
-            else delete attrs['Спосіб'];
-
-            const chosenNames =
-              i.brandingMode === 'apparel'
-                ? printOptions
-                  .filter((o) => i.selectedOptionIds.includes(o.id))
-                  .map((o) => o.name)
-                : [];
-            const dtfNames =
-              method === 'dtf'
-                ? i.dtfZones.map((z) => `${z.zone} (${z.widthCm}×${z.heightCm} см)`)
-                : [];
-            const allPrint = [...dtfNames, ...chosenNames];
-            if (allPrint.length > 0) attrs['Нанесення'] = allPrint.join(', ');
-            else delete attrs['Нанесення'];
-
-            const syncedAttrs = applyMockupUrlsToAttributes(
-              attrs,
-              i.mockupUrls.length > 0
-                ? i.mockupUrls
-                : i.mockupUrl.trim()
-                  ? [i.mockupUrl.trim()]
-                  : []
-            );
-
-            return {
-              org_id: org.id,
-              order_id: order.id,
-              product_id: i.product_id || null,
-              name: i.name.trim(),
-              qty: Number(i.qty) || 1,
-              unit_price: Number(i.unit_price) || 0,
-              unit_cost: Number(i.unit_cost) || 0,
-              attributes: syncedAttrs,
-            };
-          })
-        )
-        .select('id, attributes');
-
-      if (insertedItems && insertedItems.length > 0) {
-        setItems(
-          validItems.map((it, idx) => ({
-            ...it,
-            id: insertedItems[idx]?.id ?? it.id,
-            attributes:
-              (insertedItems[idx]?.attributes as Record<string, string> | null) ??
-              it.attributes,
-          }))
-        );
-        const brandingRows: Array<Record<string, unknown>> = [];
-        validItems.forEach((i, itemIdx) => {
-          const orderItemId = insertedItems[itemIdx]?.id;
-          if (!orderItemId) return;
-          const qty = Math.max(1, Number(i.qty) || 1);
-
-          if (i.brandingMode === 'apparel' && i.apparelMethod === 'dtf') {
-            for (const z of i.dtfZones) {
-              const calc = calculateDtfNesting({
-                widthCm: z.widthCm,
-                heightCm: z.heightCm,
-                qty,
-                settings: org.dtf_settings,
-              });
-              brandingRows.push({
-                org_id: org.id,
-                order_item_id: orderItemId,
-                method: 'dtf',
-                print_zone_id: z.printZoneId,
-                print_option_id: null,
-                zone_name: z.zone,
-                width_cm: z.widthCm,
-                height_cm: z.heightCm,
-                roll_meters: calc.meters,
-                film_cost_total: calc.filmCostTotal,
-                press_cost_total: Number((calc.pressCostPerUnit * qty).toFixed(2)),
-                unit_cost: calc.costPerUnit,
-                unit_price: calc.recommendedPricePerUnit,
-              });
-            }
-          }
-
-          if (i.brandingMode === 'apparel') {
-            for (const optId of i.selectedOptionIds) {
-              const opt = printOptions.find((o) => o.id === optId);
-              if (!opt) continue;
-              brandingRows.push({
-                org_id: org.id,
-                order_item_id: orderItemId,
-                method: i.apparelMethod === 'embroidery' ? 'embroidery' : 'dtf',
-                print_zone_id: null,
-                print_option_id: opt.id,
-                zone_name: opt.name,
-                unit_cost: Number(opt.cost_price) || 0,
-                unit_price: Number(opt.price) || 0,
-              });
-            }
-          }
-
-          if (i.brandingMode === 'sublimation') {
-            brandingRows.push({
-              org_id: org.id,
-              order_item_id: orderItemId,
-              method: 'sublimation',
-              print_zone_id: null,
-              print_option_id: null,
-              zone_name: 'Сублімація (макет)',
-              unit_cost: i.base_cost,
-              unit_price: i.base_price,
-            });
-          }
-        });
-
-        if (brandingRows.length > 0) {
-          const { data: insertedBrandings } = await supabase
-            .from('order_item_brandings')
-            .insert(brandingRows)
-            .select('*');
-          if (insertedBrandings) {
-            nextBrandings.push(
-              ...(insertedBrandings as OrderItemBrandingRecord[])
-            );
-          }
-        }
-      }
+    const insertedItems = (json.insertedItems || []) as Array<{
+      id: string;
+      attributes: Record<string, string> | null;
+    }>;
+    if (insertedItems.length > 0) {
+      setItems(
+        validItems.map((it, idx) => ({
+          ...it,
+          id: insertedItems[idx]?.id ?? it.id,
+          attributes: insertedItems[idx]?.attributes ?? it.attributes,
+        }))
+      );
     }
 
-    setBrandings(nextBrandings);
-    await recordClientAuditLog({
-      orgId: org.id,
-      action: 'order.updated',
-      entityType: 'order',
-      entityId: order.id,
-      metadata: {
-        order_number: order.order_number,
-        total_amount: totalAmount,
-        total_cost: totalCost,
-      },
-    });
-
+    setBrandings((json.brandings || []) as OrderItemBrandingRecord[]);
     setSaving(false);
     setSavedMsg(true);
     setIsEditingItems(false);
@@ -676,14 +653,19 @@ export default function OrderDetailClient({
     setDeadline(nextDate);
     setSavingDeadline(true);
     setErrorMsg(null);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from('orders')
-      .update({ deadline: nextDate || null })
-      .eq('id', order.id);
+    const res = await fetch(`/api/orders/${order.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'update_deadline',
+        orgId: org.id,
+        deadline: nextDate || null,
+      }),
+    });
+    const json = await res.json();
     setSavingDeadline(false);
-    if (error) {
-      setErrorMsg(error.message);
+    if (!res.ok) {
+      setErrorMsg(json.error || 'Не вдалося оновити дедлайн');
       return;
     }
     setOrder((prev) => ({ ...prev, deadline: nextDate || null }));
@@ -693,35 +675,21 @@ export default function OrderDetailClient({
   async function handleRecordPayment() {
     if (remaining <= 0) return;
     setPaying(true);
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from('cashflow_transactions')
-      .insert({
-        org_id: org.id,
-        type: 'income',
-        amount: remaining,
-        category: 'Оплата замовлення',
-        order_id: order.id,
-        comment: `Оплата по замовленню #${order.order_number}`,
-        occurred_at: new Date().toISOString(),
-      })
-      .select()
-      .single();
-
-    if (!error && data) {
-      await recordClientAuditLog({
+    const res = await fetch(`/api/orders/${order.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'record_payment',
         orgId: org.id,
-        action: 'cashflow.income',
-        entityType: 'cashflow_transaction',
-        entityId: (data as CashflowRecord).id,
-        metadata: {
-          order_number: order.order_number,
-          amount: remaining,
-          category: 'Оплата замовлення',
-        },
-      });
-      setPayments([data as CashflowRecord, ...payments]);
+        amount: remaining,
+      }),
+    });
+    const json = await res.json();
+    if (res.ok && json.payment) {
+      setPayments([json.payment as CashflowRecord, ...payments]);
       router.refresh();
+    } else if (!res.ok) {
+      setErrorMsg(json.error || 'Не вдалося записати оплату');
     }
     setPaying(false);
   }
@@ -823,13 +791,19 @@ export default function OrderDetailClient({
   async function handleDeleteOrder() {
     if (!canDelete) return;
     setDeletingOrder(true);
-    const supabase = createClient();
-    const { error } = await supabase.from('orders').delete().eq('id', order.id);
+    const res = await fetch(`/api/orders/${order.id}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orgId: org.id }),
+    });
     setDeletingOrder(false);
-    if (!error) {
+    if (res.ok) {
       setDeleteModalOpen(false);
       router.push(`/w/${org.slug}/orders`);
       router.refresh();
+    } else {
+      const json = await res.json().catch(() => ({}));
+      setErrorMsg(json.error || 'Не вдалося видалити замовлення');
     }
   }
 

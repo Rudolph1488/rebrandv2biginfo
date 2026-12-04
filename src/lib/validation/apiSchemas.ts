@@ -265,6 +265,70 @@ export const pushTestSchema = z.object({
   orgSlug: z.string().trim().max(120).optional(),
 });
 
+const orderDetailItemInputSchema = z.object({
+  product_id: uuidStr.nullable().optional().default(null),
+  name: z.string().trim().min(1, 'Вкажіть назву позиції').max(300),
+  qty: z.coerce.number().positive('Кількість має бути > 0'),
+  unit_price: z.coerce.number().min(0),
+  unit_cost: z.coerce.number().min(0),
+  attributes: z.record(z.string(), z.string()).optional().default({}),
+  brandings: z.array(incomingBrandingSchema).optional().default([]),
+});
+
+export const orderDetailPatchSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('save_order'),
+    orgId: uuidStr,
+    warehouseId: uuidStr.nullable().optional().default(null),
+    ttn: z.string().trim().max(100).nullable().optional().default(null),
+    deliveryCity: z.string().trim().max(200).nullable().optional().default(null),
+    deliveryWarehouse: z
+      .string()
+      .trim()
+      .max(300)
+      .nullable()
+      .optional()
+      .default(null),
+    notes: z.string().trim().max(4000).nullable().optional().default(null),
+    deadline: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Некоректний формат дати (YYYY-MM-DD)')
+      .nullable()
+      .optional()
+      .or(z.literal('')),
+    totalAmount: z.coerce.number().min(0),
+    totalCost: z.coerce.number().min(0),
+    items: z.array(orderDetailItemInputSchema),
+  }),
+  z.object({
+    action: z.literal('update_deadline'),
+    orgId: uuidStr,
+    deadline: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Некоректний формат дати (YYYY-MM-DD)')
+      .nullable()
+      .optional()
+      .or(z.literal('')),
+  }),
+  z.object({
+    action: z.literal('update_item_mockups'),
+    orgId: uuidStr,
+    itemId: uuidStr,
+    attributes: z.record(z.string(), z.string()),
+  }),
+  z.object({
+    action: z.literal('record_payment'),
+    orgId: uuidStr,
+    amount: z.coerce.number().positive('Сума оплати має бути > 0'),
+  }),
+]);
+
+export const orderDeleteSchema = z.object({
+  orgId: uuidStr,
+});
+
 export async function parseJsonBody<T>(
   request: Request,
   schema: z.ZodType<T>

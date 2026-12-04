@@ -5,6 +5,8 @@ import {
   inviteAcceptSchema,
   novaposhtaActionSchema,
   onboardingSchema,
+  orderDeleteSchema,
+  orderDetailPatchSchema,
   orderStatusSchema,
   packingCompleteSchema,
   parseJsonBody,
@@ -200,6 +202,36 @@ describe('apiSchemas', () => {
         orgId: VALID_UUID,
         orgSlug: 'my-org',
       }).success
+    ).toBe(true);
+  });
+
+  it('validates orderDetailPatchSchema and orderDeleteSchema', () => {
+    expect(
+      orderDetailPatchSchema.safeParse({
+        action: 'update_deadline',
+        orgId: VALID_UUID,
+        deadline: '2026-12-20',
+      }).success
+    ).toBe(true);
+
+    expect(
+      orderDetailPatchSchema.safeParse({
+        action: 'record_payment',
+        orgId: VALID_UUID,
+        amount: 500,
+      }).success
+    ).toBe(true);
+
+    expect(
+      orderDetailPatchSchema.safeParse({
+        action: 'record_payment',
+        orgId: VALID_UUID,
+        amount: 0,
+      }).success
+    ).toBe(false);
+
+    expect(
+      orderDeleteSchema.safeParse({ orgId: VALID_UUID }).success
     ).toBe(true);
   });
 });
