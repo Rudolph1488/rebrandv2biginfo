@@ -69,6 +69,7 @@ export interface ClientRecord {
   telegram_username: string | null;
   np_city_name: string | null;
   np_warehouse_name: string | null;
+  segment?: string | null;
   notes: string | null;
   created_at: string;
   updated_at?: string;

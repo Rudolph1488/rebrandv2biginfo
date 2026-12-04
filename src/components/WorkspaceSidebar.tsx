@@ -29,6 +29,7 @@ import {
   PackageCheck,
   PhoneCall,
   Calculator,
+  BarChart3,
 } from 'lucide-react';
 
 interface Props {
@@ -153,6 +154,12 @@ export default function WorkspaceSidebar({
           href: `${base}/cashflow`,
           icon: Wallet,
           visible: isAdmin || permissions.cashflow,
+        },
+        {
+          label: 'Звіти',
+          href: `${base}/reports`,
+          icon: BarChart3,
+          visible: isAdmin || permissions.cashflow || permissions.orders,
         },
       ],
     },

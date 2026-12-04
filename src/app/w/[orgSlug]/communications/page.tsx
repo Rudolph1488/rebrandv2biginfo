@@ -23,7 +23,7 @@ export default async function CommunicationsPage({
 
   const supabase = await createClient();
 
-  const [campaignsRes, leadsRes, membersRes] = await Promise.all([
+  const [campaignsRes, leadsRes, membersRes, clientSegRes] = await Promise.all([
     supabase
       .from('call_campaigns')
       .select(
@@ -33,30 +33,37 @@ export default async function CommunicationsPage({
       .order('created_at', { ascending: false }),
     isAdmin
       ? supabase
-          .from('call_leads')
-          .select('*')
-          .eq('org_id', org.id)
-          .order('created_at', { ascending: false })
-          .limit(500)
+        .from('call_leads')
+        .select('*')
+        .eq('org_id', org.id)
+        .order('created_at', { ascending: false })
+        .limit(500)
       : supabase
-          .from('call_leads')
-          .select('*')
-          .eq('org_id', org.id)
-          .eq('assigned_to', user.id)
-          .order('created_at', { ascending: false })
-          .limit(500),
+        .from('call_leads')
+        .select('*')
+        .eq('org_id', org.id)
+        .eq('assigned_to', user.id)
+        .order('created_at', { ascending: false })
+        .limit(500),
     supabase
       .from('organization_members')
       .select('user_id, role, permissions, profile:profiles(id, full_name, email)')
       .eq('org_id', org.id),
+    isAdmin
+      ? supabase
+        .from('clients')
+        .select('segment')
+        .eq('org_id', org.id)
+        .not('segment', 'is', null)
+      : Promise.resolve({ data: [] }),
   ]);
 
   const isMissingTableErr = (err: { code?: string; message?: string } | null) =>
     Boolean(
       err &&
-        (err.code === '42P01' ||
-          err.code === 'PGRST205' ||
-          /does not exist|schema cache/i.test(err.message || ''))
+      (err.code === '42P01' ||
+        err.code === 'PGRST205' ||
+        /does not exist|schema cache/i.test(err.message || ''))
     );
 
   const migrationMissing =
@@ -81,16 +88,24 @@ export default async function CommunicationsPage({
   const visibleCampaigns = isAdmin
     ? allCampaigns
     : allCampaigns.filter(
-        (c) =>
-          (Array.isArray(c.assigned_user_ids) &&
-            c.assigned_user_ids.includes(user.id)) ||
-          allLeads.some((l) => l.campaign_id === c.id)
-      );
+      (c) =>
+        (Array.isArray(c.assigned_user_ids) &&
+          c.assigned_user_ids.includes(user.id)) ||
+        allLeads.some((l) => l.campaign_id === c.id)
+    );
 
   const visibleCampaignIds = new Set(visibleCampaigns.map((c) => c.id));
   const visibleLeads = isAdmin
     ? allLeads
     : allLeads.filter((l) => visibleCampaignIds.has(l.campaign_id));
+
+  const clientSegments = Array.from(
+    new Set(
+      (clientSegRes.data || [])
+        .map((r) => (r.segment as string | null)?.trim())
+        .filter((s): s is string => Boolean(s))
+    )
+  ).sort((a, b) => a.localeCompare(b, 'uk'));
 
   return (
     <CommunicationsClient
@@ -100,6 +115,7 @@ export default async function CommunicationsPage({
       initialCampaigns={visibleCampaigns}
       initialLeads={visibleLeads}
       teamMembers={teamMembers}
+      clientSegments={clientSegments}
       migrationMissing={migrationMissing}
     />
   );

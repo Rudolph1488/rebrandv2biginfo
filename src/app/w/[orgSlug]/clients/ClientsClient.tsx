@@ -17,7 +17,17 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  PhoneCall,
 } from 'lucide-react';
+
+const SEGMENT_PRESETS = [
+  'Бізнес',
+  'Ресторани',
+  'Салони краси',
+  'Медицина',
+  'ІТ',
+  'Роздріб',
+];
 
 export default function ClientsClient({
   org,
@@ -26,6 +36,9 @@ export default function ClientsClient({
   currentPage,
   pageSize,
   initialSearch,
+  initialSegment = '',
+  segments = [],
+  campaigns = [],
   canDelete,
 }: {
   org: Organization;
@@ -34,6 +47,9 @@ export default function ClientsClient({
   currentPage: number;
   pageSize: number;
   initialSearch: string;
+  initialSegment?: string;
+  segments?: string[];
+  campaigns?: Array<{ id: string; name: string; category?: string | null }>;
   canDelete: boolean;
 }) {
   const router = useRouter();
@@ -58,16 +74,24 @@ export default function ClientsClient({
     const timer = setTimeout(async () => {
       setSearching(true);
       const supabase = createClient();
-      const { data, count } = await supabase
+      let qBuilder = supabase
         .from('clients')
         .select(
-          'id, org_id, contact_person, company_name, phone, email, np_city_name, np_warehouse_name, created_at',
+          'id, org_id, contact_person, company_name, phone, email, np_city_name, np_warehouse_name, segment, created_at',
           { count: 'exact' }
         )
         .eq('org_id', org.id)
         .or(
-          `contact_person.ilike.%${q}%,phone.ilike.%${q}%,company_name.ilike.%${q}%,email.ilike.%${q}%`
-        )
+          `contact_person.ilike.%${q}%,phone.ilike.%${q}%,company_name.ilike.%${q}%,email.ilike.%${q}%,segment.ilike.%${q}%`
+        );
+
+      if (initialSegment === '__empty__') {
+        qBuilder = qBuilder.is('segment', null);
+      } else if (initialSegment) {
+        qBuilder = qBuilder.eq('segment', initialSegment);
+      }
+
+      const { data, count } = await qBuilder
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -81,7 +105,7 @@ export default function ClientsClient({
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [search, org.id]);
+  }, [search, org.id, initialSegment]);
 
   const [contactPerson, setContactPerson] = useState('');
   const [companyName, setCompanyName] = useState('');
@@ -89,15 +113,61 @@ export default function ClientsClient({
   const [email, setEmail] = useState('');
   const [npCity, setNpCity] = useState('');
   const [npWarehouse, setNpWarehouse] = useState('');
+  const [segment, setSegment] = useState(
+    initialSegment && initialSegment !== '__empty__' ? initialSegment : ''
+  );
   const [notes, setNotes] = useState('');
+
+  const [pushModalOpen, setPushModalOpen] = useState(false);
+  const [pushCampaignId, setPushCampaignId] = useState(campaigns[0]?.id || '');
+  const [pushing, setPushing] = useState(false);
+  const [pushBanner, setPushBanner] = useState<string | null>(null);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   function goToPage(p: number) {
     const params = new URLSearchParams();
     if (initialSearch) params.set('q', initialSearch);
+    if (initialSegment) params.set('segment', initialSegment);
     params.set('page', String(p));
     router.push(`/w/${org.slug}/clients?${params.toString()}`);
+  }
+
+  function selectSegment(seg: string) {
+    const params = new URLSearchParams();
+    if (initialSearch) params.set('q', initialSearch);
+    if (seg) params.set('segment', seg);
+    router.push(`/w/${org.slug}/clients?${params.toString()}`);
+  }
+
+  async function handlePushToCampaign(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pushCampaignId) return;
+    setPushing(true);
+    setPushBanner(null);
+    try {
+      const res = await fetch('/api/communications/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'import_from_clients',
+          orgId: org.id,
+          campaignId: pushCampaignId,
+          segment: initialSegment || '__all__',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPushBanner(data.error || 'Помилка додавання в обдзвін');
+      } else {
+        setPushBanner(
+          `Додано в обдзвін: ${data.insertedCount} контактів (пропущено дублікатів: ${data.skippedDuplicates}).`
+        );
+        setPushModalOpen(false);
+      }
+    } finally {
+      setPushing(false);
+    }
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -113,6 +183,7 @@ export default function ClientsClient({
       email: email.trim() || null,
       np_city_name: npCity.trim() || null,
       np_warehouse_name: npWarehouse.trim() || null,
+      segment: segment.trim() || null,
       notes: notes.trim() || null,
       updated_at: new Date().toISOString(),
     };
@@ -163,21 +234,43 @@ export default function ClientsClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] sm:w-auto"
-          style={{
-            backgroundColor: org.primary_color,
-            boxShadow: `0 8px 20px -6px ${org.primary_color}88`,
-          }}
-        >
-          <Plus className="h-4 w-4" /> Додати клієнта
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canDelete && campaigns.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPushModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/70 bg-white/75 px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15"
+            >
+              <PhoneCall className="h-3.5 w-3.5 text-indigo-500" />
+              Вибірку в обдзвін
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] sm:w-auto"
+            style={{
+              backgroundColor: org.primary_color,
+              boxShadow: `0 8px 20px -6px ${org.primary_color}88`,
+            }}
+          >
+            <Plus className="h-4 w-4" /> Додати клієнта
+          </button>
+        </div>
       </div>
 
-      {/* Real-time Search */}
-      <div className="relative max-w-lg">
+      {pushBanner && (
+        <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <span>{pushBanner}</span>
+          <button type="button" onClick={() => setPushBanner(null)}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Real-time Search & Audience Filter */}
+      <div className="space-y-2.5">
+        <div className="relative max-w-lg">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
           type="text"
@@ -198,6 +291,46 @@ export default function ClientsClient({
             <X className="h-4 w-4" />
           </button>
         )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => selectSegment('')}
+            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+              !initialSegment
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                : 'ios-glass text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+            }`}
+          >
+            Усі аудиторії
+          </button>
+          {Array.from(new Set([...SEGMENT_PRESETS, ...segments])).map((seg) => (
+            <button
+              key={seg}
+              type="button"
+              onClick={() => selectSegment(seg)}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                initialSegment === seg
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'ios-glass text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+              }`}
+            >
+              {seg}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => selectSegment('__empty__')}
+            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+              initialSegment === '__empty__'
+                ? 'bg-slate-700 text-white'
+                : 'ios-glass text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            Без групи
+          </button>
+        </div>
       </div>
 
       {/* MOBILE CARDS */}
@@ -227,6 +360,11 @@ export default function ClientsClient({
                       <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
                         {c.contact_person}
                       </p>
+                      {c.segment && (
+                        <span className="mt-0.5 inline-block rounded-md bg-indigo-500/12 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                          {c.segment}
+                        </span>
+                      )}
                       {c.company_name && (
                         <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-medium text-slate-500 dark:text-slate-400">
                           <Building2 className="h-3 w-3 shrink-0" /> {c.company_name}
@@ -300,6 +438,11 @@ export default function ClientsClient({
                           <div>
                             <p className="font-semibold text-slate-900 dark:text-white">
                               {c.contact_person}
+                              {c.segment && (
+                                <span className="ml-2 inline-block rounded-md bg-indigo-500/12 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                                  {c.segment}
+                                </span>
+                              )}
                             </p>
                             {c.company_name && (
                               <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
@@ -438,6 +581,34 @@ export default function ClientsClient({
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Група / Аудиторія (сегмент)
+                </label>
+                <input
+                  value={segment}
+                  onChange={(e) => setSegment(e.target.value)}
+                  placeholder="Напр. Бізнес, Ресторани, Салони краси"
+                  className={inputCls}
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {SEGMENT_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setSegment(preset)}
+                      className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold transition ${
+                        segment === preset
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -517,6 +688,69 @@ export default function ClientsClient({
                 >
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                   Зберегти
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {pushModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-white/20 bg-white p-6 shadow-2xl dark:bg-[#0e121b]">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                Додати аудиторію в обдзвін
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPushModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handlePushToCampaign} className="space-y-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Вибірка:{' '}
+                <strong className="text-slate-900 dark:text-white">
+                  {initialSegment === '__empty__'
+                    ? 'Без групи'
+                    : initialSegment || 'Усі клієнти'}
+                </strong>{' '}
+                ({liveCount} контактів). Дублікати за номером будуть автоматично пропущені.
+              </p>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Кампанія обдзвону
+                </label>
+                <select
+                  value={pushCampaignId}
+                  onChange={(e) => setPushCampaignId(e.target.value)}
+                  className={inputCls}
+                >
+                  {campaigns.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPushModalOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 dark:border-white/10 dark:text-slate-300"
+                >
+                  Скасувати
+                </button>
+                <button
+                  type="submit"
+                  disabled={pushing}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+                >
+                  {pushing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Додати в кампанію
                 </button>
               </div>
             </form>

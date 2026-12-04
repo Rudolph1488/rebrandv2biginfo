@@ -19,6 +19,7 @@ import {
   ArrowRight,
   PhoneCall,
   Calculator,
+  BarChart3,
 } from 'lucide-react';
 
 interface CommandItem {
@@ -158,6 +159,13 @@ export function CommandPalette({
       hint: 'Надходження і витрати',
       icon: Wallet,
       visible: isAdmin || canCashflow,
+    },
+    {
+      label: 'Звіти та аналітика',
+      href: `${base}/reports`,
+      hint: 'P&L, аудиторії, ABC-аналіз, воронка',
+      icon: BarChart3,
+      visible: isAdmin || canCashflow || canOrders,
     },
     {
       label: 'Налаштування та Аудит',

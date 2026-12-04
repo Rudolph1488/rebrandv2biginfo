@@ -62,6 +62,7 @@ export default function ClientDossierClient({
   const [tgUsername, setTgUsername] = useState(initialClient.telegram_username || '');
   const [npCity, setNpCity] = useState(initialClient.np_city_name || '');
   const [npWarehouse, setNpWarehouse] = useState(initialClient.np_warehouse_name || '');
+  const [segment, setSegment] = useState(initialClient.segment || '');
   const [notes, setNotes] = useState(initialClient.notes || '');
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -118,6 +119,7 @@ export default function ClientDossierClient({
         telegram_username: tgUsername.trim() || null,
         np_city_name: npCity.trim() || null,
         np_warehouse_name: npWarehouse.trim() || null,
+        segment: segment.trim() || null,
         notes: notes.trim() || null,
         updated_at: new Date().toISOString(),
       })
@@ -186,6 +188,11 @@ export default function ClientDossierClient({
                 {client.company_name && (
                   <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
                     <Building2 className="h-3.5 w-3.5" /> {client.company_name}
+                  </span>
+                )}
+                {client.segment && (
+                  <span className="inline-flex items-center rounded-full bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                    {client.segment}
                   </span>
                 )}
                 <span>
@@ -519,6 +526,35 @@ export default function ClientDossierClient({
                 onChange={(e) => setCompanyName(e.target.value)}
                 className={inputCls}
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Група / Аудиторія (сегмент)
+              </label>
+              <input
+                value={segment}
+                onChange={(e) => setSegment(e.target.value)}
+                placeholder="Напр. Бізнес, Ресторани, Салони краси"
+                className={inputCls}
+              />
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {['Бізнес', 'Ресторани', 'Салони краси', 'Медицина', 'ІТ', 'Роздріб'].map(
+                  (preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setSegment(preset)}
+                      className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold transition ${
+                        segment === preset
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  )
+                )}
+              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">

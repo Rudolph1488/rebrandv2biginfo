@@ -22,35 +22,42 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as
       | {
-          action: 'import';
-          orgId: string;
-          campaignId: string;
-          category?: string;
-          rows: ImportLeadInput[];
-        }
+        action: 'import';
+        orgId: string;
+        campaignId: string;
+        category?: string;
+        rows: ImportLeadInput[];
+      }
       | {
-          action: 'distribute';
-          orgId: string;
-          campaignId: string;
-          memberUserIds: string[];
-          limitPerManager?: number | null;
-        }
+        action: 'import_from_clients';
+        orgId: string;
+        campaignId: string;
+        segment?: string | null;
+        clientIds?: string[];
+      }
       | {
-          action: 'update_outcome';
-          orgId: string;
-          leadId: string;
-          status:
-            | 'new'
-            | 'no_answer'
-            | 'callback'
-            | 'interested'
-            | 'rejected'
-            | 'converted';
-          notes?: string | null;
-          rejection_reason?: string | null;
-          next_call_at?: string | null;
-          contact_person?: string | null;
-        };
+        action: 'distribute';
+        orgId: string;
+        campaignId: string;
+        memberUserIds: string[];
+        limitPerManager?: number | null;
+      }
+      | {
+        action: 'update_outcome';
+        orgId: string;
+        leadId: string;
+        status:
+        | 'new'
+        | 'no_answer'
+        | 'callback'
+        | 'interested'
+        | 'rejected'
+        | 'converted';
+        notes?: string | null;
+        rejection_reason?: string | null;
+        next_call_at?: string | null;
+        contact_person?: string | null;
+      };
 
     const { orgId } = body;
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
@@ -133,6 +140,115 @@ export async function POST(request: Request) {
           city: r.city?.trim() || null,
           website: r.website?.trim() || null,
           notes: r.notes?.trim() || null,
+          status: 'new',
+        });
+      }
+
+      let inserted: unknown[] = [];
+      if (toInsert.length > 0) {
+        const { data: created, error } = await admin
+          .from('call_leads')
+          .insert(toInsert)
+          .select('*');
+        if (error) {
+          return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+        inserted = created || [];
+      }
+
+      return NextResponse.json({
+        ok: true,
+        insertedCount: inserted.length,
+        skippedDuplicates,
+        leads: inserted,
+      });
+    }
+
+    if (body.action === 'import_from_clients') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      const { campaignId, segment, clientIds } = body;
+      if (!campaignId) {
+        return NextResponse.json(
+          { error: 'Оберіть кампанію обдзвону' },
+          { status: 400 }
+        );
+      }
+
+      let clientsQuery = admin
+        .from('clients')
+        .select('id, contact_person, company_name, phone, np_city_name, notes, segment')
+        .eq('org_id', orgId);
+
+      if (Array.isArray(clientIds) && clientIds.length > 0) {
+        clientsQuery = clientsQuery.in('id', clientIds);
+      } else if (segment === '__empty__') {
+        clientsQuery = clientsQuery.is('segment', null);
+      } else if (segment && segment !== '__all__') {
+        clientsQuery = clientsQuery.eq('segment', segment);
+      }
+
+      const [{ data: clientRows, error: clientsErr }, { data: existing }, { data: campRow }] =
+        await Promise.all([
+          clientsQuery,
+          admin
+            .from('call_leads')
+            .select('phone_normalized, converted_client_id')
+            .eq('org_id', orgId)
+            .eq('campaign_id', campaignId),
+          admin
+            .from('call_campaigns')
+            .select('category')
+            .eq('id', campaignId)
+            .eq('org_id', orgId)
+            .maybeSingle(),
+        ]);
+
+      if (clientsErr) {
+        return NextResponse.json({ error: clientsErr.message }, { status: 500 });
+      }
+
+      const seenPhones = new Set(
+        (existing || [])
+          .map((e) => e.phone_normalized)
+          .filter((p): p is string => Boolean(p))
+      );
+      const seenClientIds = new Set(
+        (existing || [])
+          .map((e) => e.converted_client_id)
+          .filter((id): id is string => Boolean(id))
+      );
+
+      let skippedDuplicates = 0;
+      const toInsert: Record<string, unknown>[] = [];
+      for (const c of clientRows || []) {
+        if (seenClientIds.has(c.id)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        const phone = c.phone?.trim() || null;
+        const phoneNorm = phone ? normalizePhoneDigits(phone) : null;
+        if (phoneNorm && seenPhones.has(phoneNorm)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        if (phoneNorm) seenPhones.add(phoneNorm);
+        seenClientIds.add(c.id);
+
+        const displayName =
+          c.company_name?.trim() || c.contact_person?.trim() || 'Клієнт';
+        toInsert.push({
+          org_id: orgId,
+          campaign_id: campaignId,
+          category: c.segment?.trim() || campRow?.category?.trim() || null,
+          company_name: displayName,
+          contact_person: c.contact_person?.trim() || null,
+          phone,
+          phone_normalized: phoneNorm,
+          city: c.np_city_name?.trim() || null,
+          notes: c.notes?.trim() || null,
+          converted_client_id: c.id,
           status: 'new',
         });
       }

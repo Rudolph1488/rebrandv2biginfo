@@ -19,6 +19,7 @@ import {
   MessageCircle,
   Upload,
   Users,
+  Building2,
   Sparkles,
   Clock,
   CheckCircle2,
@@ -292,6 +293,7 @@ export default function CommunicationsClient({
   initialCampaigns,
   initialLeads,
   teamMembers,
+  clientSegments = [],
   migrationMissing = false,
 }: {
   org: Organization;
@@ -300,6 +302,7 @@ export default function CommunicationsClient({
   initialCampaigns: CallCampaignRow[];
   initialLeads: CallLeadRow[];
   teamMembers: TeamMemberOption[];
+  clientSegments?: string[];
   migrationMissing?: boolean;
 }) {
   const [campaigns, setCampaigns] =
@@ -357,6 +360,13 @@ export default function CommunicationsClient({
   const [importCategory, setImportCategory] = useState('');
   const [importText, setImportText] = useState('');
   const [importing, setImporting] = useState(false);
+
+  const [clientsModalOpen, setClientsModalOpen] = useState(false);
+  const [clientsCampaignId, setClientsCampaignId] = useState(
+    initialCampaigns[0]?.id || ''
+  );
+  const [clientsSegment, setClientsSegment] = useState('__all__');
+  const [importingClients, setImportingClients] = useState(false);
 
   const [distributeModalOpen, setDistributeModalOpen] = useState(false);
   const [distCampaignId, setDistCampaignId] = useState(
@@ -464,7 +474,7 @@ export default function CommunicationsClient({
   }
 
   function copyText(key: string, value: string) {
-    navigator.clipboard.writeText(value).catch(() => {});
+    navigator.clipboard.writeText(value).catch(() => { });
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 1500);
   }
@@ -601,6 +611,44 @@ export default function CommunicationsClient({
     setFeedbackMsg({
       type: 'ok',
       text: `Імпортовано ${data.insertedCount} контактів (пропущено дублів: ${data.skippedDuplicates}).`,
+    });
+  }
+
+  async function handleImportFromClients(e: React.FormEvent) {
+    e.preventDefault();
+    if (!clientsCampaignId) return;
+    setImportingClients(true);
+    setFeedbackMsg(null);
+
+    const res = await fetch('/api/communications/leads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'import_from_clients',
+        orgId: org.id,
+        campaignId: clientsCampaignId,
+        segment: clientsSegment,
+      }),
+    });
+    const data = await res.json();
+    setImportingClients(false);
+
+    if (!res.ok) {
+      setFeedbackMsg({
+        type: 'err',
+        text: data.error || 'Помилка додавання клієнтів',
+      });
+      return;
+    }
+
+    if (Array.isArray(data.leads) && data.leads.length > 0) {
+      setLeads((prev) => [...(data.leads as CallLeadRow[]), ...prev]);
+      setSelectedCampaignId(clientsCampaignId);
+    }
+    setClientsModalOpen(false);
+    setFeedbackMsg({
+      type: 'ok',
+      text: `Додано з бази клієнтів: ${data.insertedCount} (пропущено дублів: ${data.skippedDuplicates}).`,
     });
   }
 
@@ -832,6 +880,21 @@ export default function CommunicationsClient({
             <button
               type="button"
               disabled={campaigns.length === 0}
+              onClick={() => {
+                if (!clientsCampaignId && campaigns[0]?.id) {
+                  setClientsCampaignId(campaigns[0].id);
+                }
+                setClientsModalOpen(true);
+              }}
+              className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:-translate-y-0.5 disabled:opacity-45 dark:text-slate-100"
+            >
+              <Building2 className="h-3.5 w-3.5 text-violet-500" />
+              З бази клієнтів
+            </button>
+
+            <button
+              type="button"
+              disabled={campaigns.length === 0}
               onClick={() => setDistributeModalOpen(true)}
               className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:-translate-y-0.5 disabled:opacity-45 dark:text-slate-100"
             >
@@ -854,11 +917,10 @@ export default function CommunicationsClient({
 
       {feedbackMsg && (
         <div
-          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold backdrop-blur-md ${
-            feedbackMsg.type === 'ok'
+          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold backdrop-blur-md ${feedbackMsg.type === 'ok'
               ? 'border-emerald-200/80 bg-emerald-50/90 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200'
               : 'border-red-200/80 bg-red-50/90 text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300'
-          }`}
+            }`}
         >
           <span>{feedbackMsg.text}</span>
           <button
@@ -881,11 +943,10 @@ export default function CommunicationsClient({
               setActiveLeadId(null);
               setActiveTab('campaigns');
             }}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              selectedCampaignId === 'all'
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${selectedCampaignId === 'all'
                 ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
                 : 'ios-glass text-slate-700 dark:text-slate-200'
-            }`}
+              }`}
           >
             Усі кампанії ({campaigns.length})
           </button>
@@ -900,11 +961,10 @@ export default function CommunicationsClient({
                   setSelectedCampaignId(c.id);
                   setActiveLeadId(null);
                 }}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  active
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${active
                     ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
                     : 'ios-glass text-slate-700 dark:text-slate-200'
-                }`}
+                  }`}
               >
                 {c.name} ({count})
               </button>
@@ -955,44 +1015,40 @@ export default function CommunicationsClient({
           <button
             type="button"
             onClick={() => setActiveTab('campaigns')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'campaigns'
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${activeTab === 'campaigns'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
+              }`}
           >
             <FileText className="h-3.5 w-3.5" /> Кампанії ({campaigns.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('dialer')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'dialer'
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${activeTab === 'dialer'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
+              }`}
           >
             <Target className="h-3.5 w-3.5" /> Конвеєр дзвінків ({dialerQueue.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('list')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'list'
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${activeTab === 'list'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
+              }`}
           >
             <List className="h-3.5 w-3.5" /> База контактів ({scopedLeads.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('analytics')}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'analytics'
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${activeTab === 'analytics'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
+              }`}
           >
             <BarChart3 className="h-3.5 w-3.5" /> Аналітика команди
           </button>
@@ -1005,11 +1061,10 @@ export default function CommunicationsClient({
               setQueueScope('all');
               setActiveLeadId(null);
             }}
-            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-              queueScope === 'all'
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${queueScope === 'all'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
+              }`}
           >
             Усі контакти
           </button>
@@ -1019,11 +1074,10 @@ export default function CommunicationsClient({
               setQueueScope('mine');
               setActiveLeadId(null);
             }}
-            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-              queueScope === 'mine'
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${queueScope === 'mine'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
+              }`}
           >
             Тільки мої
           </button>
@@ -1099,13 +1153,12 @@ export default function CommunicationsClient({
                               )}
                             </span>
                             <span
-                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono font-bold ${
-                                isOverdue
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono font-bold ${isOverdue
                                   ? 'bg-red-500/15 text-red-700 dark:text-red-300'
                                   : c.deadline
                                     ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
                                     : 'bg-slate-900/[0.06] text-slate-500 dark:bg-white/10 dark:text-slate-400'
-                              }`}
+                                }`}
                             >
                               <Clock className="h-3 w-3" />
                               {c.deadline
@@ -1262,9 +1315,8 @@ export default function CommunicationsClient({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          STATUS_META[currentLead.status].badgeCls
-                        }`}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_META[currentLead.status].badgeCls
+                          }`}
                       >
                         {STATUS_META[currentLead.status].label}
                       </span>
@@ -1562,11 +1614,10 @@ export default function CommunicationsClient({
                         key={l.id}
                         type="button"
                         onClick={() => selectLeadForDialer(l)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs transition ${
-                          l.id === currentLead.id
+                        className={`flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs transition ${l.id === currentLead.id
                             ? 'bg-indigo-500/15 font-bold text-indigo-900 dark:text-white'
                             : 'hover:bg-white/60 dark:hover:bg-white/[0.05]'
-                        }`}
+                          }`}
                       >
                         <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
                           {l.company_name}
@@ -1666,11 +1717,10 @@ export default function CommunicationsClient({
                   key={key}
                   type="button"
                   onClick={() => setStatusFilter(key)}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                    statusFilter === key
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${statusFilter === key
                       ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                       : 'ios-glass text-slate-700 dark:text-slate-200'
-                  }`}
+                    }`}
                 >
                   {label}
                 </button>
@@ -1720,9 +1770,8 @@ export default function CommunicationsClient({
                         </td>
                         <td className="px-4 py-3">
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                              STATUS_META[l.status].badgeCls
-                            }`}
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_META[l.status].badgeCls
+                              }`}
                           >
                             {STATUS_META[l.status].label}
                           </span>
@@ -1765,64 +1814,64 @@ export default function CommunicationsClient({
       {activeTab === 'analytics' && (
         <div className="space-y-5">
           <div className="ios-glass overflow-hidden rounded-[26px]">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-900/[0.06] bg-white/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
-                <tr>
-                  <th className="px-5 py-3.5">Менеджер</th>
-                  <th className="px-5 py-3.5 text-right">Призначено</th>
-                  <th className="px-5 py-3.5 text-right">Опрацьовано</th>
-                  <th className="px-5 py-3.5 text-right">Цікавить</th>
-                  <th className="px-5 py-3.5 text-right">Конвертовано</th>
-                  <th className="px-5 py-3.5 text-right">Конверсія</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-900/[0.05] dark:divide-white/10">
-                {teamMembers.map((m) => {
-                  const assigned = scopedLeads.filter(
-                    (l) => l.assigned_to === m.userId
-                  );
-                  const called = scopedLeads.filter(
-                    (l) => l.last_called_by === m.userId
-                  );
-                  const interested = called.filter(
-                    (l) => l.status === 'interested'
-                  ).length;
-                  const converted = called.filter(
-                    (l) => l.status === 'converted'
-                  ).length;
-                  const convPct =
-                    called.length > 0
-                      ? Math.round(
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-900/[0.06] bg-white/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
+                  <tr>
+                    <th className="px-5 py-3.5">Менеджер</th>
+                    <th className="px-5 py-3.5 text-right">Призначено</th>
+                    <th className="px-5 py-3.5 text-right">Опрацьовано</th>
+                    <th className="px-5 py-3.5 text-right">Цікавить</th>
+                    <th className="px-5 py-3.5 text-right">Конвертовано</th>
+                    <th className="px-5 py-3.5 text-right">Конверсія</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-900/[0.05] dark:divide-white/10">
+                  {teamMembers.map((m) => {
+                    const assigned = scopedLeads.filter(
+                      (l) => l.assigned_to === m.userId
+                    );
+                    const called = scopedLeads.filter(
+                      (l) => l.last_called_by === m.userId
+                    );
+                    const interested = called.filter(
+                      (l) => l.status === 'interested'
+                    ).length;
+                    const converted = called.filter(
+                      (l) => l.status === 'converted'
+                    ).length;
+                    const convPct =
+                      called.length > 0
+                        ? Math.round(
                           ((interested + converted) / called.length) * 100
                         )
-                      : 0;
-                  return (
-                    <tr key={m.userId}>
-                      <td className="px-5 py-3.5 font-bold text-slate-900 dark:text-white">
-                        {m.name}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-mono">
-                        {assigned.length}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-mono font-bold">
-                        {called.length}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-mono text-teal-600 dark:text-teal-400">
-                        {interested}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        {converted}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-mono font-bold">
-                        {convPct}%
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        : 0;
+                    return (
+                      <tr key={m.userId}>
+                        <td className="px-5 py-3.5 font-bold text-slate-900 dark:text-white">
+                          {m.name}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono">
+                          {assigned.length}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono font-bold">
+                          {called.length}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono text-teal-600 dark:text-teal-400">
+                          {interested}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          {converted}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono font-bold">
+                          {convPct}%
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="mt-5 overflow-hidden rounded-3xl border border-white/60 bg-white/75 p-5 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/65">
@@ -2229,6 +2278,100 @@ export default function CommunicationsClient({
               >
                 {importing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Імпортувати ({parseDelimitedRows(importText).length})
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: IMPORT FROM CLIENTS */}
+      {clientsModalOpen && (
+        <div
+          onClick={() => setClientsModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
+        >
+          <form
+            onSubmit={handleImportFromClients}
+            onClick={(e) => e.stopPropagation()}
+            className="ios-glass w-full max-w-md space-y-4 rounded-t-[28px] !bg-white/95 p-6 shadow-2xl dark:!bg-[#0d1220]/95 sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
+                <Building2 className="h-5 w-5 text-violet-500" />
+                Додати з бази клієнтів
+              </h2>
+              <button
+                type="button"
+                onClick={() => setClientsModalOpen(false)}
+                className="rounded-xl p-1 text-slate-400 hover:bg-slate-900/5"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Кампанія
+              </label>
+              <select
+                value={clientsCampaignId}
+                onChange={(e) => setClientsCampaignId(e.target.value)}
+                className={inputCls}
+              >
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Аудиторія / Група клієнтів
+              </label>
+              <select
+                value={clientsSegment}
+                onChange={(e) => setClientsSegment(e.target.value)}
+                className={inputCls}
+              >
+                <option value="__all__">Усі клієнти з бази</option>
+                {Array.from(
+                  new Set([
+                    'Бізнес',
+                    'Ресторани',
+                    'Салони краси',
+                    ...clientSegments,
+                  ])
+                ).map((seg) => (
+                  <option key={seg} value={seg}>
+                    {seg}
+                  </option>
+                ))}
+                <option value="__empty__">Без групи</option>
+              </select>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                Дублікати за номером телефону автоматично пропускаються.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setClientsModalOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
+              >
+                Скасувати
+              </button>
+              <button
+                type="submit"
+                disabled={importingClients}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white hover:bg-violet-700"
+              >
+                {importingClients && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                Додати в обдзвін
               </button>
             </div>
           </form>
