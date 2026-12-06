@@ -3,6 +3,7 @@ import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
 import { logEvent } from '@/lib/logger';
+import { syncOrderToB2B } from '@/lib/b2bSync';
 import {
   orderDeleteSchema,
   orderDetailPatchSchema,
@@ -225,6 +226,12 @@ export async function PATCH(
         total_amount: body.totalAmount,
         total_cost: body.totalCost,
       },
+    });
+
+    await syncOrderToB2B(admin, {
+      orgId: body.orgId,
+      orderId,
+      ttn: body.ttn || '',
     });
 
     return NextResponse.json({

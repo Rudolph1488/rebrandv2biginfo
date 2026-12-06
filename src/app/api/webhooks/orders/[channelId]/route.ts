@@ -396,12 +396,22 @@ export async function POST(
     const deliveryWarehouse =
       body.deliveryWarehouse || parsedWebliumAddr.warehouse || null;
 
+    const isB2BClient =
+      channel.type === 'b2b' ||
+      body.client?.clientType === 'b2b' ||
+      Boolean(body.client?.edrpou) ||
+      Boolean(body.client?.companyName);
+
+    const clientEmail = body.client?.email ? String(body.client.email).trim() : null;
+    const clientEdrpou = body.client?.edrpou ? String(body.client.edrpou).trim() : null;
+    const clientCompany = body.client?.companyName ? String(body.client.companyName).trim() : null;
+
     // 1. Find or create client inside this organization
     let clientId: string | null = null;
     if (phone) {
       const { data: existingClient } = await admin
         .from('clients')
-        .select('id')
+        .select('id, company_name, edrpou, email, client_type')
         .eq('org_id', channel.org_id)
         .eq('phone', String(phone))
         .limit(1)
@@ -409,6 +419,14 @@ export async function POST(
 
       if (existingClient) {
         clientId = existingClient.id;
+        const enrich: Record<string, unknown> = {};
+        if (isB2BClient && existingClient.client_type !== 'b2b') enrich.client_type = 'b2b';
+        if (clientCompany && !existingClient.company_name) enrich.company_name = clientCompany;
+        if (clientEdrpou && !existingClient.edrpou) enrich.edrpou = clientEdrpou;
+        if (clientEmail && !existingClient.email) enrich.email = clientEmail;
+        if (Object.keys(enrich).length > 0) {
+          await admin.from('clients').update(enrich).eq('id', existingClient.id);
+        }
       }
     }
 
@@ -418,8 +436,11 @@ export async function POST(
         .insert({
           org_id: channel.org_id,
           contact_person: String(contactPerson),
-          company_name: body.client?.companyName || null,
+          company_name: clientCompany,
           phone: phone ? String(phone) : null,
+          email: clientEmail,
+          client_type: isB2BClient ? 'b2b' : 'b2c',
+          edrpou: clientEdrpou,
           np_city_name: deliveryCity,
           np_warehouse_name: deliveryWarehouse,
         })

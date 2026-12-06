@@ -6,6 +6,7 @@ import { recordAuditLog } from '@/lib/audit';
 import { logEvent } from '@/lib/logger';
 import { extractMockupUrls } from '@/lib/mockups';
 import { validateStageTransition } from '@/lib/orderStageRules';
+import { syncOrderToB2B } from '@/lib/b2bSync';
 import { orderStatusSchema, parseJsonBody } from '@/lib/validation/apiSchemas';
 
 export async function POST(request: Request) {
@@ -275,6 +276,12 @@ export async function POST(request: Request) {
           : '/',
       });
     }
+
+    await syncOrderToB2B(admin, {
+      orgId,
+      orderId,
+      newStatusId,
+    });
 
     return NextResponse.json({
       ok: true,

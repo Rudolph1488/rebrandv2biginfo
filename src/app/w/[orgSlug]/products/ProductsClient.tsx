@@ -29,6 +29,8 @@ import {
   Folder,
   FolderPlus,
   Warehouse,
+  RefreshCw,
+  Loader2,
 } from 'lucide-react';
 
 const DEFAULT_PRINT_PRESETS = [
@@ -151,6 +153,43 @@ export default function ProductsClient({
   const [dossierProduct, setDossierProduct] = useState<ProductRecord | null>(
     null
   );
+  const [syncingB2b, setSyncingB2b] = useState(false);
+  const [b2bSyncMsg, setB2bSyncMsg] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+
+  async function handleSyncFromB2B() {
+    setSyncingB2b(true);
+    setB2bSyncMsg(null);
+    try {
+      const res = await fetch('/api/integrations/b2b/sync-products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orgId: org.id }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setB2bSyncMsg({
+          ok: false,
+          text: json.error || 'Не вдалося імпортувати товари з B2B сайту',
+        });
+      } else {
+        setB2bSyncMsg({
+          ok: true,
+          text: `Синхронізовано з B2B: додано ${json.imported ?? 0}, оновлено ${json.updated ?? 0} (всього ${json.total ?? 0})`,
+        });
+        router.refresh();
+      }
+    } catch {
+      setB2bSyncMsg({
+        ok: false,
+        text: 'Помилка мережі при синхронізації з B2B сайтом',
+      });
+    } finally {
+      setSyncingB2b(false);
+    }
+  }
 
   const currencySymbol =
     org.currency === 'USD' ? '$' : org.currency === 'EUR' ? '€' : '₴';
@@ -454,6 +493,19 @@ export default function ProductsClient({
 
         {canManage && activeTab === 'products' && (
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={syncingB2b}
+              onClick={handleSyncFromB2B}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 sm:flex-none"
+            >
+              {syncingB2b ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              Імпорт з B2B
+            </button>
             {!categoriesMigrationMissing && (
               <button
                 type="button"
@@ -477,6 +529,18 @@ export default function ProductsClient({
           </div>
         )}
       </div>
+
+      {b2bSyncMsg && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
+            b2bSyncMsg.ok
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+              : 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300'
+          }`}
+        >
+          {b2bSyncMsg.text}
+        </div>
+      )}
 
       {/* Tabs: Products vs Print Options */}
       <div className="ios-glass flex gap-1 rounded-2xl p-1 sm:w-fit">

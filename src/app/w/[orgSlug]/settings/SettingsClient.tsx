@@ -32,6 +32,7 @@ import {
   BellRing,
   History,
   Tags,
+  RefreshCw,
 } from 'lucide-react';
 
 interface MemberRow {
@@ -359,6 +360,8 @@ export default function SettingsClient({
       config.apiKey = chSecretValue.trim();
     } else if (chType === 'telegram' && chSecretValue.trim()) {
       config.botToken = chSecretValue.trim();
+    } else if (chType === 'b2b' && chSecretValue.trim()) {
+      config.b2b_url = chSecretValue.trim().replace(/\/+$/, '');
     }
 
     const { data, error } = await supabase
@@ -379,6 +382,34 @@ export default function SettingsClient({
       router.refresh();
     }
     setAddingChannel(false);
+  }
+
+  const [syncingB2bId, setSyncingB2bId] = useState<string | null>(null);
+  const [b2bSyncMsg, setB2bSyncMsg] = useState<string | null>(null);
+
+  async function handleSyncB2BProducts(channelId: string) {
+    setSyncingB2bId(channelId);
+    setB2bSyncMsg(null);
+    try {
+      const res = await fetch('/api/integrations/b2b/sync-products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orgId: org.id, channelId }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setB2bSyncMsg(`Помилка: ${json.error || 'Не вдалося імпортувати'}`);
+      } else {
+        setB2bSyncMsg(
+          `✓ Товари синхронізовано: додано ${json.imported ?? 0}, оновлено ${json.updated ?? 0} (всього ${json.total ?? 0})`
+        );
+        router.refresh();
+      }
+    } catch {
+      setB2bSyncMsg('Помилка мережі при синхронізації товарів');
+    } finally {
+      setSyncingB2bId(null);
+    }
   }
 
   async function deleteChannel(id: string) {
@@ -1077,6 +1108,8 @@ export default function SettingsClient({
                   ? 'API-ключ Нової Пошти'
                   : chType === 'telegram'
                   ? 'Bot Token (@BotFather)'
+                  : chType === 'b2b'
+                  ? 'URL B2B сайту (напр. https://b2b.rebrand.com.ua)'
                   : 'Примітка (опційно)'
               }
               className={inputCls}
@@ -1095,6 +1128,12 @@ export default function SettingsClient({
               Підключити
             </button>
           </form>
+
+          {b2bSyncMsg && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+              {b2bSyncMsg}
+            </div>
+          )}
 
           {channels.length > 0 && (
             <div className="divide-y divide-slate-100 dark:divide-white/10">
@@ -1151,6 +1190,21 @@ export default function SettingsClient({
                               </>
                             )}
                           </button>
+                          {ch.type === 'b2b' && (
+                            <button
+                              type="button"
+                              disabled={syncingB2bId === ch.id}
+                              onClick={() => handleSyncB2BProducts(ch.id)}
+                              className="inline-flex items-center gap-1 font-semibold text-emerald-600 hover:underline disabled:opacity-50 dark:text-emerald-400"
+                            >
+                              {syncingB2bId === ch.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <RefreshCw className="h-3 w-3" />
+                              )}
+                              Імпортувати товари
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
