@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAllFromQuery } from '@/lib/fetchAllOrgProducts';
 import CashflowClient from './CashflowClient';
 import type { CashflowRecord } from '@/types/crm';
 
@@ -17,17 +18,18 @@ export default async function CashflowPage({
   }
 
   const supabase = await createClient();
-  const { data: transactions } = await supabase
-    .from('cashflow_transactions')
-    .select('id, org_id, type, amount, category, order_id, comment, occurred_at, created_at')
-    .eq('org_id', org.id)
-    .order('occurred_at', { ascending: false })
-    .limit(200);
+  const transactions = await fetchAllFromQuery<CashflowRecord>(() =>
+    supabase
+      .from('cashflow_transactions')
+      .select('id, org_id, type, amount, category, order_id, comment, occurred_at, created_at')
+      .eq('org_id', org.id)
+      .order('occurred_at', { ascending: false })
+  );
 
   return (
     <CashflowClient
       org={org}
-      initialTransactions={(transactions || []) as CashflowRecord[]}
+      initialTransactions={transactions}
     />
   );
 }

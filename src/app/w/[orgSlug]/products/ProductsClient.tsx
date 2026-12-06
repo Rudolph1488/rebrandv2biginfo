@@ -134,6 +134,7 @@ export default function ProductsClient({
   const [dtfSavedMsg, setDtfSavedMsg] = useState(false);
 
   const [search, setSearch] = useState('');
+  const [visibleCount, setVisibleCount] = useState(100);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -162,25 +163,49 @@ export default function ProductsClient({
   async function handleSyncFromB2B() {
     setSyncingB2b(true);
     setB2bSyncMsg(null);
+    let page = 0;
+    let totalImported = 0;
+    let totalUpdated = 0;
+    let totalSkipped = 0;
+    let totalFetched = 0;
+
     try {
-      const res = await fetch('/api/integrations/b2b/sync-products', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orgId: org.id }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setB2bSyncMsg({
-          ok: false,
-          text: json.error || 'Не вдалося імпортувати товари з B2B сайту',
-        });
-      } else {
+      while (true) {
         setB2bSyncMsg({
           ok: true,
-          text: `Синхронізовано з B2B: додано ${json.imported ?? 0}, оновлено ${json.updated ?? 0} (всього ${json.total ?? 0})`,
+          text: `Синхронізація з B2B (партія ${page + 1})... Додано: ${totalImported}, оновлено: ${totalUpdated}`,
         });
-        router.refresh();
+
+        const res = await fetch('/api/integrations/b2b/sync-products', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orgId: org.id, page, limit: 25 }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setB2bSyncMsg({
+            ok: false,
+            text: json.error || 'Не вдалося імпортувати товари з B2B сайту',
+          });
+          return;
+        }
+
+        totalImported += json.imported ?? 0;
+        totalUpdated += json.updated ?? 0;
+        totalSkipped += json.skipped ?? 0;
+        totalFetched += json.total ?? 0;
+
+        if (!json.hasMore || json.nextPage === null || json.nextPage === undefined) {
+          break;
+        }
+        page = json.nextPage;
       }
+
+      setB2bSyncMsg({
+        ok: true,
+        text: `Готово! З B2B оброблено ${totalFetched} позицій: додано ${totalImported}, оновлено ${totalUpdated}, без змін ${totalSkipped}.`,
+      });
+      router.refresh();
     } catch {
       setB2bSyncMsg({
         ok: false,
@@ -624,119 +649,87 @@ export default function ProductsClient({
             </div>
           )}
 
-          {/* Category Folders Bar */}
-          {!categoriesMigrationMissing && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedFolder('all')}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                  selectedFolder === 'all'
-                    ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-300'
-                }`}
-              >
-                <Folder className="h-3.5 w-3.5" />
-                Усі ({products.length})
-              </button>
+          {/* Search + Category Dropdown Toolbar */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1 sm:max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setVisibleCount(100);
+                }}
+                placeholder="Пошук за назвою, артикулом чи категорією..."
+                className="ios-glass w-full rounded-2xl py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
+              />
+            </div>
 
-              {categories.map((cat) => {
-                const count = products.filter(
-                  (p) => p.category_id === cat.id
-                ).length;
-                const meta =
-                  BRANDING_MODE_META[cat.branding_mode] ||
-                  BRANDING_MODE_META.none;
-                const active = selectedFolder === cat.id;
-                return (
-                  <div
-                    key={cat.id}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                      active
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-white/10 dark:bg-[#0d1017] dark:text-slate-200'
-                    }`}
+            {!categoriesMigrationMissing && (
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 sm:w-64 sm:flex-none">
+                  <Folder className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <select
+                    value={selectedFolder}
+                    onChange={(e) => {
+                      setSelectedFolder(e.target.value);
+                      setVisibleCount(100);
+                    }}
+                    className="ios-glass w-full appearance-none rounded-2xl py-2.5 pl-10 pr-8 text-sm font-medium text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
                   >
+                    <option value="all">Усі категорії ({products.length})</option>
+                    {categories.map((cat) => {
+                      const count = products.filter(
+                        (p) => p.category_id === cat.id
+                      ).length;
+                      return (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name} ({count})
+                        </option>
+                      );
+                    })}
+                    {uncategorizedCount > 0 && (
+                      <option value="uncategorized">
+                        Без папки ({uncategorizedCount})
+                      </option>
+                    )}
+                  </select>
+                </div>
+
+                {canManage &&
+                  selectedFolder !== 'all' &&
+                  selectedFolder !== 'uncategorized' &&
+                  categoryMap.has(selectedFolder) && (
                     <button
                       type="button"
-                      onClick={() => setSelectedFolder(cat.id)}
-                      className="inline-flex items-center gap-1.5"
+                      onClick={() => {
+                        setEditingCategory(categoryMap.get(selectedFolder) || null);
+                        setCatModalOpen(true);
+                      }}
+                      title="Налаштувати обрану категорію"
+                      className="ios-glass rounded-2xl p-2.5 text-slate-600 transition hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                     >
-                      <Folder className="h-3.5 w-3.5 shrink-0" />
-                      <span>{cat.name}</span>
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] ${
-                          active
-                            ? 'bg-white/20 text-white'
-                            : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400'
-                        }`}
-                      >
-                        {count}
-                      </span>
-                      <span
-                        className={`hidden rounded-md px-1.5 py-0.5 text-[10px] sm:inline ${
-                          active ? 'bg-white/15 text-white' : meta.badgeCls
-                        }`}
-                      >
-                        {meta.short}
-                      </span>
+                      <Edit3 className="h-4 w-4" />
                     </button>
-                    {canManage && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingCategory(cat);
-                          setCatModalOpen(true);
-                        }}
-                        title="Налаштувати категорію"
-                        className={`ml-0.5 rounded p-0.5 opacity-70 hover:opacity-100 ${
-                          active ? 'text-white' : 'text-slate-400'
-                        }`}
-                      >
-                        <Edit3 className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                  )}
 
-              {uncategorizedCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedFolder('uncategorized')}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                    selectedFolder === 'uncategorized'
-                      ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                      : 'border-dashed border-slate-300 bg-white text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:bg-[#0d1017] dark:text-slate-400'
-                  }`}
-                >
-                  Без папки ({uncategorizedCount})
-                </button>
-              )}
+                {canManage && categories.length === 0 && (
+                  <button
+                    type="button"
+                    disabled={savingCat}
+                    onClick={handleSeedCategories}
+                    className="inline-flex items-center gap-1.5 rounded-2xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Типові папки
+                  </button>
+                )}
+              </div>
+            )}
 
-              {canManage && categories.length === 0 && (
-                <button
-                  type="button"
-                  disabled={savingCat}
-                  onClick={handleSeedCategories}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Створити типові папки (Одяг, Чашки, Бейджі)
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className="relative max-w-md">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Пошук за назвою, артикулом чи категорією..."
-              className="ios-glass w-full rounded-2xl py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
-            />
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Знайдено: {filtered.length}
+            </span>
           </div>
 
           {/* MOBILE CARDS */}
@@ -746,7 +739,7 @@ export default function ProductsClient({
                 Позицій у цій папці поки немає.
               </div>
             ) : (
-              filtered.map((p) => {
+              filtered.slice(0, visibleCount).map((p) => {
                 const margin =
                   canViewCost && p.cost_price !== undefined
                     ? Number(p.sale_price) - Number(p.cost_price)
@@ -843,7 +836,7 @@ export default function ProductsClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/10">
-                    {filtered.map((p) => {
+                    {filtered.slice(0, visibleCount).map((p) => {
                       const margin =
                         canViewCost && p.cost_price !== undefined
                           ? Number(p.sale_price) - Number(p.cost_price)
@@ -942,6 +935,18 @@ export default function ProductsClient({
               </div>
             )}
           </div>
+
+          {filtered.length > visibleCount && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 100)}
+                className="ios-glass rounded-2xl px-5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+              >
+                Показати ще (залишилось {filtered.length - visibleCount})
+              </button>
+            </div>
+          )}
 
           {dossierProduct && (
             <ProductDossierDrawer

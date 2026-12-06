@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAllFromQuery } from '@/lib/fetchAllOrgProducts';
 import CalendarClient, { type CalendarOrder } from './CalendarClient';
 import type { OrderStatus } from '@/types/crm';
 
@@ -38,53 +39,34 @@ export default async function CalendarPage({
     ? 'id, org_id, order_number, status_id, client_id, warehouse_id, stock_deducted, source_name, total_amount, ttn, delivery_city, delivery_warehouse, notes, deadline, production_status, created_at, client:clients(id, contact_person, phone), order_items(id, name, qty, attributes)'
     : 'id, org_id, order_number, status_id, notes, deadline, production_status, created_at, order_items(id, name, qty, attributes)';
 
-  const unscheduledQuery =
+  const [scheduledData, unscheduledData] = await Promise.all([
+    fetchAllFromQuery(() =>
+      supabase
+        .from('orders')
+        .select(scheduledSelect)
+        .eq('org_id', org.id)
+        .not('deadline', 'is', null)
+        .order('deadline', { ascending: true })
+        .order('order_number', { ascending: false })
+    ),
     canManageOrders && activeStatusIds.length > 0
-      ? supabase
-          .from('orders')
-          .select(
-            'id, org_id, order_number, status_id, client_id, warehouse_id, stock_deducted, source_name, total_amount, ttn, delivery_city, delivery_warehouse, notes, deadline, production_status, created_at, client:clients(id, contact_person, phone)'
-          )
-          .eq('org_id', org.id)
-          .in('status_id', activeStatusIds)
-          .is('deadline', null)
-          .order('updated_at', { ascending: false })
-          .limit(100)
-      : Promise.resolve({ data: [], error: null });
-
-  const [scheduledRes, unscheduledRes] = await Promise.all([
-    supabase
-      .from('orders')
-      .select(scheduledSelect)
-      .eq('org_id', org.id)
-      .not('deadline', 'is', null)
-      .order('deadline', { ascending: true })
-      .order('order_number', { ascending: false })
-      .limit(500),
-    unscheduledQuery,
+      ? fetchAllFromQuery(() =>
+          supabase
+            .from('orders')
+            .select(
+              'id, org_id, order_number, status_id, client_id, warehouse_id, stock_deducted, source_name, total_amount, ttn, delivery_city, delivery_warehouse, notes, deadline, production_status, created_at, client:clients(id, contact_person, phone)'
+            )
+            .eq('org_id', org.id)
+            .in('status_id', activeStatusIds)
+            .is('deadline', null)
+            .order('updated_at', { ascending: false })
+        )
+      : Promise.resolve([]),
   ]);
 
-  let migrationMissing = false;
-  let unscheduledRows: unknown[] | null = unscheduledRes.data;
-
-  if (scheduledRes.error || unscheduledRes.error) {
-    migrationMissing = true;
-    if (canManageOrders && activeStatusIds.length > 0) {
-      const fallbackRes = await supabase
-        .from('orders')
-        .select(
-          'id, org_id, order_number, status_id, client_id, warehouse_id, stock_deducted, source_name, total_amount, ttn, delivery_city, delivery_warehouse, notes, created_at, client:clients(id, contact_person, phone)'
-        )
-        .eq('org_id', org.id)
-        .in('status_id', activeStatusIds)
-        .order('updated_at', { ascending: false })
-        .limit(100);
-      unscheduledRows = (fallbackRes.data || []).map((row) => ({
-        ...row,
-        deadline: null,
-      }));
-    }
-  }
+  const migrationMissing = false;
+  const unscheduledRows: unknown[] = unscheduledData;
+  const scheduledRes = { data: scheduledData };
 
   const normalize = (rows: unknown[] | null): CalendarOrder[] =>
     (rows || []).map((row) => {

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAllFromQuery } from '@/lib/fetchAllOrgProducts';
 import CommunicationsClient, {
   type CallCampaignRow,
   type CallLeadRow,
@@ -23,7 +24,7 @@ export default async function CommunicationsPage({
 
   const supabase = await createClient();
 
-  const [campaignsRes, leadsRes, membersRes, clientSegRes] = await Promise.all([
+  const [campaignsRes, leadsData, membersRes, clientSegRes] = await Promise.all([
     supabase
       .from('call_campaigns')
       .select(
@@ -31,24 +32,16 @@ export default async function CommunicationsPage({
       )
       .eq('org_id', org.id)
       .order('created_at', { ascending: false }),
-    isAdmin
-      ? supabase
+    fetchAllFromQuery<CallLeadRow>(() => {
+      const q = supabase
         .from('call_leads')
         .select(
           'id, org_id, campaign_id, category, company_name, contact_person, phone, phone_normalized, address, city, website, google_place_id, rating, reviews_count, status, rejection_reason, notes, assigned_to, next_call_at, last_called_at, last_called_by, attempts_count, converted_client_id, created_at'
         )
         .eq('org_id', org.id)
-        .order('created_at', { ascending: false })
-        .limit(500)
-      : supabase
-        .from('call_leads')
-        .select(
-          'id, org_id, campaign_id, category, company_name, contact_person, phone, phone_normalized, address, city, website, google_place_id, rating, reviews_count, status, rejection_reason, notes, assigned_to, next_call_at, last_called_at, last_called_by, attempts_count, converted_client_id, created_at'
-        )
-        .eq('org_id', org.id)
-        .eq('assigned_to', user.id)
-        .order('created_at', { ascending: false })
-        .limit(500),
+        .order('created_at', { ascending: false });
+      return isAdmin ? q : q.eq('assigned_to', user.id);
+    }),
     supabase
       .from('organization_members')
       .select('user_id, role, permissions, profile:profiles(id, full_name, email)')
@@ -71,8 +64,7 @@ export default async function CommunicationsPage({
         /does not exist|schema cache/i.test(err.message || ''))
     );
 
-  const migrationMissing =
-    isMissingTableErr(campaignsRes.error) || isMissingTableErr(leadsRes.error);
+  const migrationMissing = isMissingTableErr(campaignsRes.error);
 
   const teamMembers: TeamMemberOption[] = (membersRes.data || []).map((m) => {
     const p = Array.isArray(m.profile) ? m.profile[0] : m.profile;
@@ -88,7 +80,7 @@ export default async function CommunicationsPage({
   });
 
   const allCampaigns = (campaignsRes.data || []) as CallCampaignRow[];
-  const allLeads = (leadsRes.data || []) as CallLeadRow[];
+  const allLeads = leadsData;
 
   const visibleCampaigns = isAdmin
     ? allCampaigns

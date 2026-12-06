@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAllFromQuery } from '@/lib/fetchAllOrgProducts';
 import TasksClient from './TasksClient';
 
 export const dynamic = 'force-dynamic';
@@ -24,40 +25,48 @@ export default async function TasksPage({
 
   const supabase = await createClient();
 
-  const [followUpClientsRes, callbackLeadsRes, statusesRes, ordersRes] =
+  const [followUpClientsData, callbackLeadsData, statusesRes, ordersData] =
     await Promise.all([
-      supabase
-        .from('clients')
-        .select('id, contact_person, company_name, phone, segment, next_follow_up_at')
-        .eq('org_id', org.id)
-        .not('next_follow_up_at', 'is', null)
-        .order('next_follow_up_at', { ascending: true })
-        .limit(200),
-      (() => {
+      fetchAllFromQuery(() =>
+        supabase
+          .from('clients')
+          .select('id, contact_person, company_name, phone, segment, next_follow_up_at')
+          .eq('org_id', org.id)
+          .not('next_follow_up_at', 'is', null)
+          .order('next_follow_up_at', { ascending: true })
+      ),
+      fetchAllFromQuery(() => {
         let q = supabase
           .from('call_leads')
           .select('id, company_name, contact_person, phone, status, notes, next_call_at')
           .eq('org_id', org.id)
           .in('status', ['callback', 'interested'])
           .not('next_call_at', 'is', null)
-          .order('next_call_at', { ascending: true })
-          .limit(200);
+          .order('next_call_at', { ascending: true });
         if (!isAdmin) q = q.eq('assigned_to', user.id);
         return q;
-      })(),
+      }),
       supabase
         .from('order_statuses')
         .select('id, name, color, is_final')
         .eq('org_id', org.id),
-      supabase
-        .from('orders')
-        .select(
-          'id, order_number, status_id, total_amount, deadline, client:clients(contact_person, phone)'
-        )
-        .eq('org_id', org.id)
-        .not('deadline', 'is', null)
-        .order('deadline', { ascending: true })
-        .limit(250),
+      fetchAllFromQuery<{
+        id: string;
+        order_number: number;
+        status_id: string | null;
+        total_amount: number | null;
+        deadline: string;
+        client: { contact_person?: string | null; phone?: string | null } | Array<{ contact_person?: string | null; phone?: string | null }> | null;
+      }>(() =>
+        supabase
+          .from('orders')
+          .select(
+            'id, order_number, status_id, total_amount, deadline, client:clients(contact_person, phone)'
+          )
+          .eq('org_id', org.id)
+          .not('deadline', 'is', null)
+          .order('deadline', { ascending: true })
+      ),
     ]);
 
   const finalStatusIds = new Set(
@@ -72,7 +81,7 @@ export default async function TasksPage({
     ])
   );
 
-  const activeDeadlineOrders = (ordersRes.data || [])
+  const activeDeadlineOrders = ordersData
     .filter((o) => !o.status_id || !finalStatusIds.has(o.status_id))
     .map((o) => {
       const c = Array.isArray(o.client) ? o.client[0] : o.client;
@@ -92,14 +101,8 @@ export default async function TasksPage({
   return (
     <TasksClient
       org={org}
-      initialClientTasks={
-        followUpClientsRes.error
-          ? []
-          : ((followUpClientsRes.data || []) as never[])
-      }
-      initialLeadTasks={
-        callbackLeadsRes.error ? [] : ((callbackLeadsRes.data || []) as never[])
-      }
+      initialClientTasks={followUpClientsData as never[]}
+      initialLeadTasks={callbackLeadsData as never[]}
       deadlineOrders={activeDeadlineOrders}
     />
   );

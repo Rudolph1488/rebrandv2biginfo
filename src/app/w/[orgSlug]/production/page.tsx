@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAllFromQuery } from '@/lib/fetchAllOrgProducts';
 import ProductionClient, { type ProductionOrderRow } from './ProductionClient';
 import type { OrderStatus } from '@/types/crm';
 
@@ -42,23 +43,20 @@ export default async function ProductionPage({
     .filter((s, idx) => idx > 0 && !s.is_final)
     .map((s) => s.id);
 
-  const ordersRes =
+  const orderRows =
     productionStageIds.length > 0
-      ? await supabase
-          .from('orders')
-          .select(
-            'id, order_number, status_id, deadline, notes, ttn, delivery_city, production_status, production_accepted_by, production_accepted_at, production_completed_at, production_elapsed_seconds, production_timer_started_at, created_at, updated_at, order_items(id, name, qty, attributes)'
-          )
-          .eq('org_id', org.id)
-          .in('status_id', productionStageIds)
-          .order('deadline', { ascending: true, nullsFirst: false })
-          .order('updated_at', { ascending: false })
-          .limit(300)
-      : { data: [], error: null };
-
-  const orderRows = (ordersRes.data || []) as Array<
-    ProductionOrderRow & { updated_at?: string | null }
-  >;
+      ? await fetchAllFromQuery<ProductionOrderRow & { updated_at?: string | null }>(() =>
+          supabase
+            .from('orders')
+            .select(
+              'id, order_number, status_id, deadline, notes, ttn, delivery_city, production_status, production_accepted_by, production_accepted_at, production_completed_at, production_elapsed_seconds, production_timer_started_at, created_at, updated_at, order_items(id, name, qty, attributes)'
+            )
+            .eq('org_id', org.id)
+            .in('status_id', productionStageIds)
+            .order('deadline', { ascending: true, nullsFirst: false })
+            .order('updated_at', { ascending: false })
+        )
+      : [];
   const orderIds = orderRows.map((o) => o.id);
   const arrivedMap = new Map<string, string>();
 
@@ -97,7 +95,7 @@ export default async function ProductionPage({
     }
   }
 
-  const migrationMissing = Boolean(ordersRes.error);
+  const migrationMissing = false;
 
   return (
     <ProductionClient

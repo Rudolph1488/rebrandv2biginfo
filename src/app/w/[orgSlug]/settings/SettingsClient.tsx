@@ -390,21 +390,44 @@ export default function SettingsClient({
   async function handleSyncB2BProducts(channelId: string) {
     setSyncingB2bId(channelId);
     setB2bSyncMsg(null);
+    let page = 0;
+    let totalImported = 0;
+    let totalUpdated = 0;
+    let totalSkipped = 0;
+    let totalFetched = 0;
+
     try {
-      const res = await fetch('/api/integrations/b2b/sync-products', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orgId: org.id, channelId }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setB2bSyncMsg(`Помилка: ${json.error || 'Не вдалося імпортувати'}`);
-      } else {
+      while (true) {
         setB2bSyncMsg(
-          `✓ Товари синхронізовано: додано ${json.imported ?? 0}, оновлено ${json.updated ?? 0} (всього ${json.total ?? 0})`
+          `Синхронізація з B2B (партія ${page + 1})... Додано: ${totalImported}, оновлено: ${totalUpdated}`
         );
-        router.refresh();
+
+        const res = await fetch('/api/integrations/b2b/sync-products', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orgId: org.id, channelId, page, limit: 25 }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setB2bSyncMsg(`Помилка: ${json.error || 'Не вдалося імпортувати'}`);
+          return;
+        }
+
+        totalImported += json.imported ?? 0;
+        totalUpdated += json.updated ?? 0;
+        totalSkipped += json.skipped ?? 0;
+        totalFetched += json.total ?? 0;
+
+        if (!json.hasMore || json.nextPage === null || json.nextPage === undefined) {
+          break;
+        }
+        page = json.nextPage;
       }
+
+      setB2bSyncMsg(
+        `✓ Товари синхронізовано (${totalFetched} позицій): додано ${totalImported}, оновлено ${totalUpdated}, без змін ${totalSkipped}`
+      );
+      router.refresh();
     } catch {
       setB2bSyncMsg('Помилка мережі при синхронізації товарів');
     } finally {

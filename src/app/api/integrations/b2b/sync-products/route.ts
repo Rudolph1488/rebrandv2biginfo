@@ -3,23 +3,31 @@ import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
 import { logEvent } from '@/lib/logger';
+import { fetchAllOrgProducts } from '@/lib/fetchAllOrgProducts';
 import { z } from 'zod';
 import { parseJsonBody } from '@/lib/validation/apiSchemas';
+
+export const maxDuration = 60;
+export const dynamic = 'force-dynamic';
 
 const syncB2BProductsSchema = z.object({
   orgId: z.string().uuid('Некоректний orgId'),
   channelId: z.string().uuid().optional(),
   b2bUrl: z.string().trim().max(500).optional(),
   apiKey: z.string().trim().max(500).optional(),
+  page: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(10).max(200).default(25),
 });
 
 interface RemoteB2BProduct {
-  id?: string | number;
   title?: string;
   sku?: string | null;
   price?: number;
   category?: string | null;
 }
+
+const INSERT_CHUNK_SIZE = 500;
+const UPDATE_CONCURRENCY = 20;
 
 export async function POST(request: Request) {
   const ctx = await getUserContext();
@@ -31,7 +39,8 @@ export async function POST(request: Request) {
     const parsed = await parseJsonBody(request, syncB2BProductsSchema);
     if (!parsed.ok) return parsed.response;
 
-    const { orgId, channelId, b2bUrl: bodyUrl, apiKey: bodyKey } = parsed.data;
+    const { orgId, channelId, b2bUrl: bodyUrl, apiKey: bodyKey, page, limit } =
+      parsed.data;
     const membership = ctx.memberships.find((m) => m.org_id === orgId);
     const isAdmin =
       ctx.profile?.is_super_admin ||
@@ -61,7 +70,7 @@ export async function POST(request: Request) {
 
     const { data: channels } = await channelQuery.limit(1);
     const channel = channels?.[0];
-    const cfg = ((channel?.config || {}) as Record<string, unknown>);
+    const cfg = (channel?.config || {}) as Record<string, unknown>;
 
     const rawUrl =
       bodyUrl?.trim() ||
@@ -73,16 +82,17 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            'Не вказано URL B2B сайту. Додайте канал «B2B Портал» у Налаштуваннях → Інтеграції та вкажіть URL сайту.',
+            'Не вказано URL B2B сайту. Додайте канал «B2B Портал» у Налаштуваннях → Інтеграції або задайте B2B_PORTAL_URL.',
         },
         { status: 400 }
       );
     }
 
     const baseUrl = rawUrl.replace(/\/+$/, '');
-    const productsEndpoint = baseUrl.endsWith('/api/crm/products')
+    const productsBase = baseUrl.endsWith('/api/crm/products')
       ? baseUrl
       : `${baseUrl}/api/crm/products`;
+    const productsEndpoint = `${productsBase}?page=${page}&limit=${limit}`;
 
     const apiKey =
       bodyKey?.trim() ||
@@ -111,16 +121,22 @@ export async function POST(request: Request) {
 
     const data = (await res.json()) as {
       success?: boolean;
+      hasMore?: boolean;
       products?: RemoteB2BProduct[];
-      error?: string;
     };
 
     const remoteProducts = Array.isArray(data.products) ? data.products : [];
+    const hasMore = Boolean(data.hasMore);
+
     if (remoteProducts.length === 0) {
       return NextResponse.json({
         ok: true,
+        page,
+        hasMore: false,
+        nextPage: null,
         imported: 0,
         updated: 0,
+        skipped: 0,
         total: 0,
       });
     }
@@ -139,7 +155,6 @@ export async function POST(request: Request) {
       }
     }
 
-    // Ensure all needed categories exist
     if (hasCategoriesTable) {
       const missingCategoryNames = Array.from(
         new Set(
@@ -168,21 +183,32 @@ export async function POST(request: Request) {
       }
     }
 
-    // Load existing products in this org to deduplicate by SKU or name
-    const { data: existingProducts } = await admin
-      .from('products')
-      .select('id, name, sku')
-      .eq('org_id', orgId);
+    // Load all existing products in this org (paginated) for fast in-memory diffing
+    type ExistingRow = {
+      id: string;
+      name: string;
+      sku: string | null;
+      sale_price: number;
+      category: string | null;
+      category_id?: string | null;
+      is_active: boolean;
+    };
 
-    const bySku = new Map<string, string>();
-    const byName = new Map<string, string>();
-    for (const ep of existingProducts || []) {
-      if (ep.sku) bySku.set(ep.sku.trim().toLowerCase(), ep.id);
-      if (ep.name) byName.set(ep.name.trim().toLowerCase(), ep.id);
+    const existingProducts = await fetchAllOrgProducts<ExistingRow>(admin, {
+      orgId,
+      columns: 'id, name, sku, sale_price, category, category_id, is_active',
+    });
+
+    const bySku = new Map<string, ExistingRow>();
+    const byName = new Map<string, ExistingRow>();
+    for (const ep of (existingProducts || []) as ExistingRow[]) {
+      if (ep.sku) bySku.set(ep.sku.trim().toLowerCase(), ep);
+      if (ep.name) byName.set(ep.name.trim().toLowerCase(), ep);
     }
 
-    let imported = 0;
-    let updated = 0;
+    const toInsert: Array<Record<string, unknown>> = [];
+    const toUpdate: Array<{ id: string; payload: Record<string, unknown> }> = [];
+    let skipped = 0;
     const now = new Date().toISOString();
 
     for (const rp of remoteProducts) {
@@ -196,64 +222,118 @@ export async function POST(request: Request) {
         : undefined;
       const salePrice = Number(rp.price) || 0;
 
-      const existingId =
+      const existing =
         (cleanSku && bySku.get(cleanSku.toLowerCase())) ||
         byName.get(cleanName.toLowerCase()) ||
         null;
 
-      const payload: Record<string, unknown> = {
-        org_id: orgId,
-        name: cleanName,
-        sku: cleanSku,
-        category: cleanCategory,
-        sale_price: salePrice,
-        unit: 'шт',
-        is_active: true,
-        updated_at: now,
-      };
-      if (catId !== undefined) {
-        payload.category_id = catId;
-      }
+      if (existing) {
+        const unchanged =
+          existing.name === cleanName &&
+          Number(existing.sale_price) === salePrice &&
+          (existing.category || '') === cleanCategory &&
+          (catId === undefined || (existing.category_id || null) === catId) &&
+          existing.is_active === true;
 
-      if (existingId) {
-        const { error } = await admin
-          .from('products')
-          .update(payload)
-          .eq('id', existingId)
-          .eq('org_id', orgId);
-        if (!error) updated++;
-      } else {
-        const { data: created, error } = await admin
-          .from('products')
-          .insert({ ...payload, cost_price: 0 })
-          .select('id')
-          .single();
-        if (!error && created) {
-          imported++;
-          if (cleanSku) bySku.set(cleanSku.toLowerCase(), created.id);
-          byName.set(cleanName.toLowerCase(), created.id);
+        if (unchanged) {
+          skipped++;
+          continue;
         }
+
+        const updatePayload: Record<string, unknown> = {
+          name: cleanName,
+          sku: cleanSku,
+          category: cleanCategory,
+          sale_price: salePrice,
+          is_active: true,
+          updated_at: now,
+        };
+        if (catId !== undefined) {
+          updatePayload.category_id = catId;
+        }
+        toUpdate.push({ id: existing.id, payload: updatePayload });
+      } else {
+        const insertPayload: Record<string, unknown> = {
+          org_id: orgId,
+          name: cleanName,
+          sku: cleanSku,
+          category: cleanCategory,
+          sale_price: salePrice,
+          cost_price: 0,
+          unit: 'шт',
+          is_active: true,
+          updated_at: now,
+        };
+        if (catId !== undefined) {
+          insertPayload.category_id = catId;
+        }
+        toInsert.push(insertPayload);
+
+        // Prevent duplicate inserts within the same batch
+        const stub: ExistingRow = {
+          id: 'pending',
+          name: cleanName,
+          sku: cleanSku,
+          sale_price: salePrice,
+          category: cleanCategory,
+          category_id: catId ?? null,
+          is_active: true,
+        };
+        if (cleanSku) bySku.set(cleanSku.toLowerCase(), stub);
+        byName.set(cleanName.toLowerCase(), stub);
       }
     }
 
-    await recordAuditLog({
-      orgId,
-      userId: ctx.user.id,
-      userEmail: ctx.user.email,
-      action: 'b2b.products_synced',
-      entityType: 'product',
-      metadata: {
-        imported,
-        updated,
-        total: remoteProducts.length,
-        source: baseUrl,
-      },
-    });
+    let imported = 0;
+    for (let i = 0; i < toInsert.length; i += INSERT_CHUNK_SIZE) {
+      const chunk = toInsert.slice(i, i + INSERT_CHUNK_SIZE);
+      const { error } = await admin.from('products').insert(chunk);
+      if (!error) {
+        imported += chunk.length;
+      }
+    }
+
+    let updated = 0;
+    for (let i = 0; i < toUpdate.length; i += UPDATE_CONCURRENCY) {
+      const chunk = toUpdate.slice(i, i + UPDATE_CONCURRENCY);
+      const results = await Promise.all(
+        chunk.map((item) =>
+          admin
+            .from('products')
+            .update(item.payload)
+            .eq('id', item.id)
+            .eq('org_id', orgId)
+        )
+      );
+      updated += results.filter((r) => !r.error).length;
+    }
+
+    if (imported > 0 || updated > 0 || page === 0) {
+      await recordAuditLog({
+        orgId,
+        userId: ctx.user.id,
+        userEmail: ctx.user.email,
+        action: 'b2b.products_synced',
+        entityType: 'product',
+        metadata: {
+          page,
+          imported,
+          updated,
+          skipped,
+          total: remoteProducts.length,
+          source: baseUrl,
+        },
+      });
+    }
 
     return NextResponse.json({
       ok: true,
+      page,
+      hasMore,
+      nextPage: hasMore ? page + 1 : null,
       imported,
       updated,
+      skipped,
       total: remoteProducts.length,
     });
   } catch (err) {

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAllFromQuery } from '@/lib/fetchAllOrgProducts';
 import PackingClient from './PackingClient';
 import type { OrderStatus } from '@/types/crm';
 
@@ -27,21 +28,35 @@ export default async function PackingPage({
 
   const supabase = await createClient();
 
-  const [statusesRes, ordersRes] = await Promise.all([
+  const [statusesRes, ordersData] = await Promise.all([
     supabase
       .from('order_statuses')
       .select('*')
       .eq('org_id', org.id)
       .order('position', { ascending: true }),
-    supabase
-      .from('orders')
-      .select(
-        'id, order_number, status_id, production_status, deadline, delivery_city, delivery_warehouse, ttn, notes, created_at, client:clients(contact_person, phone), order_items(id, name, qty, attributes)'
-      )
-      .eq('org_id', org.id)
-      .order('deadline', { ascending: true, nullsFirst: false })
-      .order('created_at', { ascending: true })
-      .limit(200),
+    fetchAllFromQuery<{
+      id: string;
+      order_number: number;
+      status_id: string | null;
+      production_status: string | null;
+      deadline: string | null;
+      delivery_city: string | null;
+      delivery_warehouse: string | null;
+      ttn: string | null;
+      notes: string | null;
+      created_at: string;
+      client: unknown;
+      order_items: unknown[];
+    }>(() =>
+      supabase
+        .from('orders')
+        .select(
+          'id, order_number, status_id, production_status, deadline, delivery_city, delivery_warehouse, ttn, notes, created_at, client:clients(contact_person, phone), order_items(id, name, qty, attributes)'
+        )
+        .eq('org_id', org.id)
+        .order('deadline', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true })
+    ),
   ]);
 
   const statuses = (statusesRes.data || []) as OrderStatus[];
@@ -52,7 +67,7 @@ export default async function PackingPage({
       .map((s) => s.id)
   );
 
-  const activeOrders = (ordersRes.data || [])
+  const activeOrders = ordersData
     .filter(
       (o) => !o.status_id || (!finalIds.has(o.status_id) && !shipStageIds.has(o.status_id))
     )

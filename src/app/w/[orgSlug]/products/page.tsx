@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAllOrgProducts } from '@/lib/fetchAllOrgProducts';
 import ProductsClient from './ProductsClient';
 import type {
   PrintOptionRecord,
@@ -54,13 +55,12 @@ export default async function ProductsPage({
     ? 'id, org_id, name, price, cost_price, is_active, position, created_at'
     : 'id, org_id, name, price, is_active, position, created_at';
 
-  const [productsRes, optionsRes, stockRes, zonesRes] = await Promise.all([
-    supabase
-      .from('products')
-      .select(columns)
-      .eq('org_id', org.id)
-      .order('created_at', { ascending: false })
-      .limit(300),
+  const [productsData, optionsRes, stockRes, zonesRes] = await Promise.all([
+    fetchAllOrgProducts<ProductRecord>(supabase, {
+      orgId: org.id,
+      columns,
+      orderBy: { column: 'created_at', ascending: false },
+    }),
     supabase
       .from('print_options')
       .select(optColumns)
@@ -84,7 +84,7 @@ export default async function ProductsPage({
   return (
     <ProductsClient
       org={org}
-      initialProducts={(productsRes.data || []) as unknown as ProductRecord[]}
+      initialProducts={productsData}
       initialCategories={
         (categoriesRes.data || []) as unknown as ProductCategoryRecord[]
       }

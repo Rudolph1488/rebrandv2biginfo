@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAllFromQuery, fetchAllOrgProducts } from '@/lib/fetchAllOrgProducts';
 import SuppliesClient from './SuppliesClient';
 import type { ProductRecord } from '@/types/crm';
 
@@ -18,34 +19,34 @@ export default async function SuppliesPage({
 
   const supabase = await createClient();
 
-  const [suppliesRes, warehousesRes, productsRes] = await Promise.all([
-    supabase
-      .from('supply_documents')
-      .select('*, warehouse:warehouses(id, name)')
-      .eq('org_id', org.id)
-      .order('created_at', { ascending: false })
-      .limit(100),
+  const [suppliesData, warehousesRes, productsData] = await Promise.all([
+    fetchAllFromQuery(() =>
+      supabase
+        .from('supply_documents')
+        .select('*, warehouse:warehouses(id, name)')
+        .eq('org_id', org.id)
+        .order('created_at', { ascending: false })
+    ),
     supabase
       .from('warehouses')
       .select('id, name, is_default')
       .eq('org_id', org.id)
       .eq('is_active', true)
       .order('is_default', { ascending: false }),
-    supabase
-      .from('products')
-      .select('id, name, sku, unit, cost_price, sale_price')
-      .eq('org_id', org.id)
-      .eq('is_active', true)
-      .order('name', { ascending: true })
-      .limit(200),
+    fetchAllOrgProducts<ProductRecord>(supabase, {
+      orgId: org.id,
+      columns: 'id, name, sku, unit, cost_price, sale_price',
+      onlyActive: true,
+      orderBy: { column: 'name', ascending: true },
+    }),
   ]);
 
   return (
     <SuppliesClient
       org={org}
-      initialSupplies={(suppliesRes.data || []) as never}
+      initialSupplies={suppliesData as never}
       warehouses={(warehousesRes.data || []) as Array<{ id: string; name: string; is_default: boolean }>}
-      products={(productsRes.data || []) as unknown as ProductRecord[]}
+      products={productsData}
     />
   );
 }
