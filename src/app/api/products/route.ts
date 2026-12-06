@@ -8,6 +8,109 @@ import {
   productsMutationSchema,
 } from '@/lib/validation/apiSchemas';
 
+export async function GET(request: Request) {
+  const ctx = await getUserContext();
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const orgId = (searchParams.get('orgId') || '').trim();
+    if (!orgId) {
+      return NextResponse.json({ error: 'Missing orgId' }, { status: 400 });
+    }
+
+    const membership = ctx.memberships.find((m) => m.org_id === orgId);
+    const isAdmin =
+      ctx.profile?.is_super_admin ||
+      membership?.role === 'owner' ||
+      membership?.role === 'admin';
+
+    if (
+      !isAdmin &&
+      !membership?.permissions?.products &&
+      !membership?.permissions?.orders &&
+      !membership?.permissions?.warehouses
+    ) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const canViewCost = isAdmin || Boolean(membership?.permissions?.view_cost_price);
+    const q = (searchParams.get('q') || '').trim();
+    const categoryId = (searchParams.get('categoryId') || 'all').trim();
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(10, parseInt(searchParams.get('limit') || '50', 10) || 50)
+    );
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    const admin = createAdminClient();
+    const columns = [
+      'id',
+      'org_id',
+      'name',
+      'sku',
+      'category',
+      'category_id',
+      'sale_price',
+      ...(canViewCost ? ['cost_price'] : []),
+      'unit',
+      'is_active',
+      'created_at',
+    ].join(', ');
+
+    let query = admin
+      .from('products')
+      .select(columns, { count: 'exact' })
+      .eq('org_id', orgId);
+
+    if (categoryId === 'uncategorized') {
+      query = query.is('category_id', null);
+    } else if (categoryId && categoryId !== 'all') {
+      query = query.eq('category_id', categoryId);
+    }
+
+    if (q) {
+      const tokens = q
+        .split(/\s+/)
+        .map((t) => t.replace(/[,%()]/g, '').trim())
+        .filter(Boolean)
+        .slice(0, 5);
+      for (const token of tokens) {
+        query = query.or(
+          `name.ilike.%${token}%,sku.ilike.%${token}%,category.ilike.%${token}%`
+        );
+      }
+    }
+
+    const { data, count, error } = await query
+      .order('name', { ascending: true })
+      .range(from, to);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    return NextResponse.json({
+      items: data || [],
+      totalCount: count ?? 0,
+      page,
+      pageSize: limit,
+    });
+  } catch (err) {
+    logEvent('error', 'api.products.get_failed', {
+      error: err instanceof Error ? err.message : 'Unknown error',
+    });
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(request: Request) {
   const ctx = await getUserContext();
   if (!ctx) {

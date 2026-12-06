@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { fetchAllFromQuery, fetchAllOrgProducts } from '@/lib/fetchAllOrgProducts';
+import { fetchAllFromQuery } from '@/lib/fetchAllOrgProducts';
 import SuppliesClient from './SuppliesClient';
 import type { ProductRecord } from '@/types/crm';
 
@@ -19,7 +19,7 @@ export default async function SuppliesPage({
 
   const supabase = await createClient();
 
-  const [suppliesData, warehousesRes, productsData] = await Promise.all([
+  const [suppliesData, warehousesRes, productsRes] = await Promise.all([
     fetchAllFromQuery(() =>
       supabase
         .from('supply_documents')
@@ -33,12 +33,13 @@ export default async function SuppliesPage({
       .eq('org_id', org.id)
       .eq('is_active', true)
       .order('is_default', { ascending: false }),
-    fetchAllOrgProducts<ProductRecord>(supabase, {
-      orgId: org.id,
-      columns: 'id, name, sku, unit, cost_price, sale_price',
-      onlyActive: true,
-      orderBy: { column: 'name', ascending: true },
-    }),
+    supabase
+      .from('products')
+      .select('id, name, sku, unit, cost_price, sale_price')
+      .eq('org_id', org.id)
+      .eq('is_active', true)
+      .order('name', { ascending: true })
+      .limit(100),
   ]);
 
   return (
@@ -46,7 +47,7 @@ export default async function SuppliesPage({
       org={org}
       initialSupplies={suppliesData as never}
       warehouses={(warehousesRes.data || []) as Array<{ id: string; name: string; is_default: boolean }>}
-      products={productsData}
+      products={(productsRes.data || []) as unknown as ProductRecord[]}
     />
   );
 }

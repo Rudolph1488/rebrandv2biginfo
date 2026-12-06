@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { fetchAllOrgProducts } from '@/lib/fetchAllOrgProducts';
 import OrdersClient from './OrdersClient';
 import type {
   ClientRecord,
@@ -100,7 +99,7 @@ export default async function OrdersPage({
     'unit',
   ].join(', ');
 
-  const [statusesRes, ordersRes, clientsRes, productsData, warehousesRes, printOptsRes, printZonesRes] =
+  const [statusesRes, ordersRes, clientsRes, productsRes, warehousesRes, printOptsRes, printZonesRes] =
     await Promise.all([
       supabase
         .from('order_statuses')
@@ -114,12 +113,13 @@ export default async function OrdersPage({
         .eq('org_id', org.id)
         .order('created_at', { ascending: false })
         .limit(15),
-      fetchAllOrgProducts<ProductRecord>(supabase, {
-        orgId: org.id,
-        columns: prodCols,
-        onlyActive: true,
-        orderBy: { column: 'name', ascending: true },
-      }),
+      supabase
+        .from('products')
+        .select(prodCols)
+        .eq('org_id', org.id)
+        .eq('is_active', true)
+        .order('name', { ascending: true })
+        .limit(100),
       supabase
         .from('warehouses')
         .select('id, name, is_default')
@@ -176,7 +176,7 @@ export default async function OrdersPage({
       initialSearch={cleanQ}
       initialView={view === 'list' ? 'list' : 'kanban'}
       clients={clientsList}
-      products={productsData}
+      products={(productsRes.data || []) as unknown as ProductRecord[]}
       productCategories={
         (categoriesRes.data || []) as unknown as ProductCategoryRecord[]
       }

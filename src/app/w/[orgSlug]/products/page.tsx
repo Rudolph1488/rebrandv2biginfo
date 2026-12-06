@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { fetchAllOrgProducts } from '@/lib/fetchAllOrgProducts';
 import ProductsClient from './ProductsClient';
 import type {
   PrintOptionRecord,
@@ -55,12 +54,15 @@ export default async function ProductsPage({
     ? 'id, org_id, name, price, cost_price, is_active, position, created_at'
     : 'id, org_id, name, price, is_active, position, created_at';
 
-  const [productsData, optionsRes, stockRes, zonesRes] = await Promise.all([
-    fetchAllOrgProducts<ProductRecord>(supabase, {
-      orgId: org.id,
-      columns,
-      orderBy: { column: 'created_at', ascending: false },
-    }),
+  const PAGE_SIZE = 50;
+
+  const [productsRes, optionsRes, stockRes, zonesRes] = await Promise.all([
+    supabase
+      .from('products')
+      .select(columns, { count: 'exact' })
+      .eq('org_id', org.id)
+      .order('name', { ascending: true })
+      .range(0, PAGE_SIZE - 1),
     supabase
       .from('print_options')
       .select(optColumns)
@@ -71,7 +73,8 @@ export default async function ProductsPage({
       .select(
         'id, org_id, warehouse_id, product_id, quantity, reserved_qty, min_quantity, updated_at, warehouse:warehouses(id, name)'
       )
-      .eq('org_id', org.id),
+      .eq('org_id', org.id)
+      .limit(500),
     supabase
       .from('print_zones')
       .select(
@@ -84,7 +87,8 @@ export default async function ProductsPage({
   return (
     <ProductsClient
       org={org}
-      initialProducts={productsData}
+      initialProducts={(productsRes.data || []) as unknown as ProductRecord[]}
+      initialTotalCount={productsRes.count ?? (productsRes.data?.length || 0)}
       initialCategories={
         (categoriesRes.data || []) as unknown as ProductCategoryRecord[]
       }

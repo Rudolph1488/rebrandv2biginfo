@@ -1,7 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { fetchAllOrgProducts } from '@/lib/fetchAllOrgProducts';
 import OrderDetailClient from './OrderDetailClient';
 import type {
   AuditLogRecord,
@@ -31,7 +30,7 @@ export default async function OrderDetailPage({
   const canCashflow = isAdmin || permissions.cashflow;
   const supabase = await createClient();
 
-  const [orderRes, itemsRes, statusesRes, productsData, warehousesRes, cashRes, categoriesRes, printOptsRes, printZonesRes, auditRes] =
+  const [orderRes, itemsRes, statusesRes, productsRes, warehousesRes, cashRes, categoriesRes, printOptsRes, printZonesRes, auditRes] =
     await Promise.all([
       supabase
         .from('orders')
@@ -52,14 +51,17 @@ export default async function OrderDetailPage({
         .select('*')
         .eq('org_id', org.id)
         .order('position', { ascending: true }),
-      fetchAllOrgProducts<ProductRecord>(supabase, {
-        orgId: org.id,
-        columns: canViewCost
-          ? 'id, name, category_id, sale_price, cost_price, unit'
-          : 'id, name, category_id, sale_price, unit',
-        onlyActive: true,
-        orderBy: { column: 'name', ascending: true },
-      }),
+      supabase
+        .from('products')
+        .select(
+          canViewCost
+            ? 'id, name, category_id, sale_price, cost_price, unit'
+            : 'id, name, category_id, sale_price, unit'
+        )
+        .eq('org_id', org.id)
+        .eq('is_active', true)
+        .order('name', { ascending: true })
+        .limit(100),
       supabase
         .from('warehouses')
         .select('id, name, is_default')
@@ -135,7 +137,7 @@ export default async function OrderDetailPage({
         (brandingsRes.data || []) as OrderItemBrandingRecord[]
       }
       statuses={(statusesRes.data || []) as OrderStatus[]}
-      products={productsData}
+      products={(productsRes.data || []) as unknown as ProductRecord[]}
       productCategories={
         (categoriesRes.data || []) as unknown as ProductCategoryRecord[]
       }

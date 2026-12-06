@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireOrgAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { fetchAllFromQuery, fetchAllOrgProducts } from '@/lib/fetchAllOrgProducts';
+import { fetchAllFromQuery } from '@/lib/fetchAllOrgProducts';
 import WarehousesClient from './WarehousesClient';
 import type {
   OrderStatus,
@@ -25,7 +25,7 @@ export default async function WarehousesPage({
 
   const supabase = await createClient();
 
-  const [warehousesRes, stockData, movementsData, productsData, statusesRes] =
+  const [warehousesRes, stockData, movementsData, productsRes, statusesRes] =
     await Promise.all([
       supabase
         .from('warehouses')
@@ -50,12 +50,13 @@ export default async function WarehousesPage({
           .eq('org_id', org.id)
           .order('created_at', { ascending: false })
       ),
-      fetchAllOrgProducts<ProductRecord>(supabase, {
-        orgId: org.id,
-        columns: 'id, name, sku, unit, sale_price',
-        onlyActive: true,
-        orderBy: { column: 'name', ascending: true },
-      }),
+      supabase
+        .from('products')
+        .select('id, name, sku, unit, sale_price')
+        .eq('org_id', org.id)
+        .eq('is_active', true)
+        .order('name', { ascending: true })
+        .limit(100),
       supabase
         .from('order_statuses')
         .select('*')
@@ -70,7 +71,7 @@ export default async function WarehousesPage({
       initialWarehouses={(warehousesRes.data || []) as WarehouseRecord[]}
       initialStock={stockData}
       initialMovements={movementsData}
-      products={productsData}
+      products={(productsRes.data || []) as unknown as ProductRecord[]}
       statuses={(statusesRes.data || []) as OrderStatus[]}
     />
   );

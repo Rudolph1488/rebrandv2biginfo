@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   DEFAULT_DTF_SETTINGS,
@@ -81,6 +81,7 @@ const BRANDING_MODE_META: Record<
 export default function ProductsClient({
   org,
   initialProducts,
+  initialTotalCount,
   initialCategories = [],
   initialStock = [],
   initialPrintOptions = [],
@@ -94,6 +95,7 @@ export default function ProductsClient({
 }: {
   org: Organization;
   initialProducts: ProductRecord[];
+  initialTotalCount?: number;
   initialCategories?: ProductCategoryRecord[];
   initialStock?: WarehouseStockRecord[];
   initialPrintOptions?: PrintOptionRecord[];
@@ -108,8 +110,23 @@ export default function ProductsClient({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'products' | 'options'>('products');
   const [products, setProducts] = useState<ProductRecord[]>(initialProducts);
+  const [totalCount, setTotalCount] = useState<number>(
+    initialTotalCount ?? initialProducts.length
+  );
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 50;
+  const [loadingPage, setLoadingPage] = useState(false);
   const [categories, setCategories] =
     useState<ProductCategoryRecord[]>(initialCategories);
+
+  useEffect(() => {
+    setProducts(initialProducts);
+    setTotalCount(initialTotalCount ?? initialProducts.length);
+  }, [initialProducts, initialTotalCount]);
+
+  useEffect(() => {
+    setCategories(initialCategories);
+  }, [initialCategories]);
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
 
   const [printZones, setPrintZones] =
@@ -134,7 +151,45 @@ export default function ProductsClient({
   const [dtfSavedMsg, setDtfSavedMsg] = useState(false);
 
   const [search, setSearch] = useState('');
-  const [visibleCount, setVisibleCount] = useState(100);
+
+  async function fetchProductsPage(params: {
+    q: string;
+    categoryId: string;
+    page: number;
+  }) {
+    setLoadingPage(true);
+    try {
+      const qs = new URLSearchParams({
+        orgId: org.id,
+        q: params.q,
+        categoryId: params.categoryId,
+        page: String(params.page),
+        limit: String(PAGE_SIZE),
+      });
+      const res = await fetch(`/api/products?${qs.toString()}`);
+      if (res.ok) {
+        const json = await res.json();
+        setProducts((json.items || []) as ProductRecord[]);
+        setTotalCount(Number(json.totalCount ?? 0));
+        setCurrentPage(Number(json.page ?? params.page));
+      }
+    } catch {
+      // ignore transient network errors
+    } finally {
+      setLoadingPage(false);
+    }
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (search === '' && selectedFolder === 'all' && currentPage === 1) {
+        return;
+      }
+      fetchProductsPage({ q: search, categoryId: selectedFolder, page: 1 });
+    }, 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, selectedFolder]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -205,6 +260,7 @@ export default function ProductsClient({
         ok: true,
         text: `Готово! З B2B оброблено ${totalFetched} позицій: додано ${totalImported}, оновлено ${totalUpdated}, без змін ${totalSkipped}.`,
       });
+      await fetchProductsPage({ q: search, categoryId: selectedFolder, page: 1 });
       router.refresh();
     } catch {
       setB2bSyncMsg({
@@ -248,22 +304,8 @@ export default function ProductsClient({
     (p) => !resolveProductCategory(p)
   ).length;
 
-  const filtered = products.filter((p) => {
-    const resolvedCat = resolveProductCategory(p);
-    if (selectedFolder === 'uncategorized') {
-      if (resolvedCat) return false;
-    } else if (selectedFolder !== 'all') {
-      if (resolvedCat?.id !== selectedFolder) return false;
-    }
-
-    const q = search.toLowerCase().trim();
-    if (!q) return true;
-    return (
-      p.name.toLowerCase().includes(q) ||
-      (p.sku || '').toLowerCase().includes(q) ||
-      (resolvedCat?.name || '').toLowerCase().includes(q)
-    );
-  });
+  const filtered = products;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   function openCreate() {
     setEditingId(null);
@@ -512,7 +554,7 @@ export default function ProductsClient({
             Номенклатура
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Категорії, товари, залишки та довідники брендування ({products.length})
+            Категорії, товари, залишки та довідники брендування ({totalCount})
           </p>
         </div>
 
@@ -579,7 +621,7 @@ export default function ProductsClient({
           }`}
         >
           <Package className="h-3.5 w-3.5" />
-          Товари / Заготовки ({products.length})
+          Товари / Заготовки ({totalCount})
         </button>
         <button
           type="button"
@@ -658,9 +700,9 @@ export default function ProductsClient({
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
-                  setVisibleCount(100);
+                  setCurrentPage(1);
                 }}
-                placeholder="Пошук за назвою, артикулом чи категорією..."
+                placeholder="Пошук по всій базі (назва, колір, розмір, артикул)..."
                 className="ios-glass w-full rounded-2xl py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
               />
             </div>
@@ -672,27 +714,22 @@ export default function ProductsClient({
                   <select
                     value={selectedFolder}
                     onChange={(e) => {
-                      setSelectedFolder(e.target.value);
-                      setVisibleCount(100);
+                      const nextCat = e.target.value;
+                      setSelectedFolder(nextCat);
+                      setCurrentPage(1);
+                      if (nextCat === 'all' && search === '') {
+                        fetchProductsPage({ q: '', categoryId: 'all', page: 1 });
+                      }
                     }}
                     className="ios-glass w-full appearance-none rounded-2xl py-2.5 pl-10 pr-8 text-sm font-medium text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
                   >
-                    <option value="all">Усі категорії ({products.length})</option>
-                    {categories.map((cat) => {
-                      const count = products.filter(
-                        (p) => p.category_id === cat.id
-                      ).length;
-                      return (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name} ({count})
-                        </option>
-                      );
-                    })}
-                    {uncategorizedCount > 0 && (
-                      <option value="uncategorized">
-                        Без папки ({uncategorizedCount})
+                    <option value="all">Усі категорії</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
                       </option>
-                    )}
+                    ))}
+                    <option value="uncategorized">Без папки</option>
                   </select>
                 </div>
 
@@ -727,8 +764,9 @@ export default function ProductsClient({
               </div>
             )}
 
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Знайдено: {filtered.length}
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+              {loadingPage && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Знайдено: {totalCount}
             </span>
           </div>
 
@@ -739,7 +777,7 @@ export default function ProductsClient({
                 Позицій у цій папці поки немає.
               </div>
             ) : (
-              filtered.slice(0, visibleCount).map((p) => {
+              filtered.map((p) => {
                 const margin =
                   canViewCost && p.cost_price !== undefined
                     ? Number(p.sale_price) - Number(p.cost_price)
@@ -836,7 +874,7 @@ export default function ProductsClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/10">
-                    {filtered.slice(0, visibleCount).map((p) => {
+                    {filtered.map((p) => {
                       const margin =
                         canViewCost && p.cost_price !== undefined
                           ? Number(p.sale_price) - Number(p.cost_price)
@@ -936,15 +974,41 @@ export default function ProductsClient({
             )}
           </div>
 
-          {filtered.length > visibleCount && (
-            <div className="flex justify-center pt-2">
-              <button
-                type="button"
-                onClick={() => setVisibleCount((prev) => prev + 100)}
-                className="ios-glass rounded-2xl px-5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
-              >
-                Показати ще (залишилось {filtered.length - visibleCount})
-              </button>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Сторінка {currentPage} з {totalPages} (всього {totalCount})
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1 || loadingPage}
+                  onClick={() =>
+                    fetchProductsPage({
+                      q: search,
+                      categoryId: selectedFolder,
+                      page: currentPage - 1,
+                    })
+                  }
+                  className="ios-glass rounded-xl px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-white/10"
+                >
+                  Назад
+                </button>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages || loadingPage}
+                  onClick={() =>
+                    fetchProductsPage({
+                      q: search,
+                      categoryId: selectedFolder,
+                      page: currentPage + 1,
+                    })
+                  }
+                  className="ios-glass rounded-xl px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-white/10"
+                >
+                  Далі
+                </button>
+              </div>
             </div>
           )}
 
