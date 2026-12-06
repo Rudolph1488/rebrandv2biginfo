@@ -876,15 +876,17 @@ export default function OrderDetailClient({
                         const coef = Number(tier.coefficient) || 1;
                         setItems((prev) =>
                           prev.map((it) => {
-                            const cost = Number(it.baseCost ?? it.unitCost ?? 0);
+                            const cost = Number(it.base_cost ?? it.unit_cost ?? 0);
                             if (cost <= 0) return it;
                             const nextBase = Math.round(cost * coef * 100) / 100;
                             const printExtra =
-                              (Number(it.unitPrice) || 0) - (Number(it.basePrice) || 0);
+                              (Number(it.unit_price) || 0) - (Number(it.base_price) || 0);
                             return {
                               ...it,
-                              basePrice: nextBase,
-                              unitPrice: Math.round((nextBase + Math.max(0, printExtra)) * 100) / 100,
+                              base_price: nextBase,
+                              unit_price:
+                                Math.round((nextBase + Math.max(0, printExtra)) * 100) /
+                                100,
                             };
                           })
                         );
