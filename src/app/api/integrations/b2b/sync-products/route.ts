@@ -221,12 +221,24 @@ export async function POST(request: Request) {
 
     const toInsert: Array<Record<string, unknown>> = [];
     const toUpdate: Array<{ id: string; payload: Record<string, unknown> }> = [];
+    const coverIdsToDeactivate = new Set<string>();
     let skipped = 0;
     const now = new Date().toISOString();
 
     for (const rp of remoteProducts) {
       const cleanName = String(rp.title || '').trim();
       if (!cleanName) continue;
+
+      // If this is a variant like "Base Name (Color, Size)", deactivate any old cover product "Base Name"
+      const variantMatch = cleanName.match(/^(.+?)\s+\([^()]+\)$/);
+      if (variantMatch) {
+        const baseTitleLower = variantMatch[1].trim().toLowerCase();
+        const coverRow = byName.get(baseTitleLower);
+        if (coverRow && coverRow.id !== 'pending' && coverRow.is_active) {
+          coverIdsToDeactivate.add(coverRow.id);
+          coverRow.is_active = false;
+        }
+      }
 
       const cleanSku = rp.sku ? String(rp.sku).trim() : null;
       const cleanCategory = (rp.category || 'B2B Каталог').trim();
@@ -333,7 +345,19 @@ export async function POST(request: Request) {
       updated += results.filter((r) => !r.error).length;
     }
 
-    if (imported > 0 || updated > 0) {
+    if (coverIdsToDeactivate.size > 0) {
+      const ids = Array.from(coverIdsToDeactivate);
+      for (let i = 0; i < ids.length; i += 200) {
+        const chunk = ids.slice(i, i + 200);
+        await admin
+          .from('products')
+          .update({ is_active: false, updated_at: now })
+          .eq('org_id', orgId)
+          .in('id', chunk);
+      }
+    }
+
+    if (imported > 0 || updated > 0 || coverIdsToDeactivate.size > 0) {
       invalidateProductsCache(orgId);
     }
 

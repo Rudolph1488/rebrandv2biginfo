@@ -67,7 +67,8 @@ export async function GET(request: Request) {
     let query = admin
       .from('products')
       .select(columns, { count: 'exact' })
-      .eq('org_id', orgId);
+      .eq('org_id', orgId)
+      .eq('is_active', true);
 
     if (categoryId === 'uncategorized') {
       query = query.is('category_id', null);

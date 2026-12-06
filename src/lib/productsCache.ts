@@ -55,6 +55,7 @@ export async function getCachedCatalogMeta(
             .from('products')
             .select(hasBrandCol ? 'category_id, brand' : 'category_id')
             .eq('org_id', orgId)
+            .eq('is_active', true)
         ),
       ]);
 
