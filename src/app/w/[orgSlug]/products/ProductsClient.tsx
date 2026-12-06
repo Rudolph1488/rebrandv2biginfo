@@ -31,6 +31,7 @@ import {
   Warehouse,
   RefreshCw,
   Loader2,
+  ArrowLeft,
 } from 'lucide-react';
 
 const DEFAULT_PRINT_PRESETS = [
@@ -82,6 +83,9 @@ export default function ProductsClient({
   org,
   initialProducts,
   initialTotalCount,
+  initialUncategorizedCount = 0,
+  initialCountsByCategory = {},
+  initialBrandsByCategory = {},
   initialCategories = [],
   initialStock = [],
   initialPrintOptions = [],
@@ -96,6 +100,9 @@ export default function ProductsClient({
   org: Organization;
   initialProducts: ProductRecord[];
   initialTotalCount?: number;
+  initialUncategorizedCount?: number;
+  initialCountsByCategory?: Record<string, number>;
+  initialBrandsByCategory?: Record<string, Array<{ brand: string; count: number }>>;
   initialCategories?: ProductCategoryRecord[];
   initialStock?: WarehouseStockRecord[];
   initialPrintOptions?: PrintOptionRecord[];
@@ -113,6 +120,13 @@ export default function ProductsClient({
   const [totalCount, setTotalCount] = useState<number>(
     initialTotalCount ?? initialProducts.length
   );
+  const [catalogTotalCount, setCatalogTotalCount] = useState<number>(
+    initialTotalCount ?? initialProducts.length
+  );
+  const [viewMode, setViewMode] = useState<'folders' | 'list'>(
+    categoriesMigrationMissing ? 'list' : 'folders'
+  );
+  const [selectedBrand, setSelectedBrand] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 50;
   const [loadingPage, setLoadingPage] = useState(false);
@@ -122,6 +136,7 @@ export default function ProductsClient({
   useEffect(() => {
     setProducts(initialProducts);
     setTotalCount(initialTotalCount ?? initialProducts.length);
+    setCatalogTotalCount(initialTotalCount ?? initialProducts.length);
   }, [initialProducts, initialTotalCount]);
 
   useEffect(() => {
@@ -155,6 +170,7 @@ export default function ProductsClient({
   async function fetchProductsPage(params: {
     q: string;
     categoryId: string;
+    brand: string;
     page: number;
   }) {
     setLoadingPage(true);
@@ -163,6 +179,7 @@ export default function ProductsClient({
         orgId: org.id,
         q: params.q,
         categoryId: params.categoryId,
+        brand: params.brand,
         page: String(params.page),
         limit: String(PAGE_SIZE),
       });
@@ -181,15 +198,36 @@ export default function ProductsClient({
   }
 
   useEffect(() => {
+    const q = search.trim();
+    if (!q && viewMode !== 'list') {
+      return;
+    }
     const timer = setTimeout(() => {
-      if (search === '' && selectedFolder === 'all' && currentPage === 1) {
-        return;
-      }
-      fetchProductsPage({ q: search, categoryId: selectedFolder, page: 1 });
+      fetchProductsPage({
+        q: search,
+        categoryId: selectedFolder,
+        brand: selectedBrand,
+        page: 1,
+      });
     }, 250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, selectedFolder]);
+  }, [search, selectedFolder, selectedBrand, viewMode]);
+
+  function openFolder(folderId: string) {
+    setSelectedFolder(folderId);
+    setSelectedBrand('all');
+    setCurrentPage(1);
+    setViewMode('list');
+  }
+
+  function backToFolders() {
+    setSearch('');
+    setSelectedFolder('all');
+    setSelectedBrand('all');
+    setCurrentPage(1);
+    setViewMode('folders');
+  }
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -260,7 +298,12 @@ export default function ProductsClient({
         ok: true,
         text: `Готово! З B2B оброблено ${totalFetched} позицій: додано ${totalImported}, оновлено ${totalUpdated}, без змін ${totalSkipped}.`,
       });
-      await fetchProductsPage({ q: search, categoryId: selectedFolder, page: 1 });
+      await fetchProductsPage({
+        q: search,
+        categoryId: selectedFolder,
+        brand: selectedBrand,
+        page: 1,
+      });
       router.refresh();
     } catch {
       setB2bSyncMsg({
@@ -554,7 +597,7 @@ export default function ProductsClient({
             Номенклатура
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Категорії, товари, залишки та довідники брендування ({totalCount})
+            Категорії, товари, залишки та довідники брендування ({catalogTotalCount})
           </p>
         </div>
 
@@ -621,7 +664,7 @@ export default function ProductsClient({
           }`}
         >
           <Package className="h-3.5 w-3.5" />
-          Товари / Заготовки ({totalCount})
+          Товари / Заготовки ({catalogTotalCount})
         </button>
         <button
           type="button"
@@ -693,43 +736,59 @@ export default function ProductsClient({
 
           {/* Search + Category Dropdown Toolbar */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            {viewMode !== 'folders' && !categoriesMigrationMissing && (
+              <button
+                type="button"
+                onClick={backToFolders}
+                className="ios-glass inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Папки
+              </button>
+            )}
+
             <div className="relative flex-1 sm:max-w-md">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => {
-                  setSearch(e.target.value);
+                  const val = e.target.value;
+                  setSearch(val);
                   setCurrentPage(1);
+                  if (val.trim()) {
+                    setViewMode('list');
+                  }
                 }}
                 placeholder="Пошук по всій базі (назва, колір, розмір, артикул)..."
                 className="ios-glass w-full rounded-2xl py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
               />
             </div>
 
-            {!categoriesMigrationMissing && (
+            {viewMode === 'list' && !categoriesMigrationMissing && (
               <div className="flex items-center gap-2">
                 <div className="relative flex-1 sm:w-64 sm:flex-none">
                   <Folder className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <select
                     value={selectedFolder}
                     onChange={(e) => {
-                      const nextCat = e.target.value;
-                      setSelectedFolder(nextCat);
+                      setSelectedFolder(e.target.value);
+                      setSelectedBrand('all');
                       setCurrentPage(1);
-                      if (nextCat === 'all' && search === '') {
-                        fetchProductsPage({ q: '', categoryId: 'all', page: 1 });
-                      }
                     }}
                     className="ios-glass w-full appearance-none rounded-2xl py-2.5 pl-10 pr-8 text-sm font-medium text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500/25 dark:text-white"
                   >
                     <option value="all">Усі категорії</option>
                     {categories.map((cat) => (
                       <option key={cat.id} value={cat.id}>
-                        {cat.name}
+                        {cat.name} ({initialCountsByCategory[cat.id] ?? 0})
                       </option>
                     ))}
-                    <option value="uncategorized">Без папки</option>
+                    {initialUncategorizedCount > 0 && (
+                      <option value="uncategorized">
+                        Без папки ({initialUncategorizedCount})
+                      </option>
+                    )}
                   </select>
                 </div>
 
@@ -749,26 +808,161 @@ export default function ProductsClient({
                       <Edit3 className="h-4 w-4" />
                     </button>
                   )}
-
-                {canManage && categories.length === 0 && (
-                  <button
-                    type="button"
-                    disabled={savingCat}
-                    onClick={handleSeedCategories}
-                    className="inline-flex items-center gap-1.5 rounded-2xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Типові папки
-                  </button>
-                )}
               </div>
             )}
 
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-              {loadingPage && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Знайдено: {totalCount}
-            </span>
+            {viewMode === 'list' && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                {loadingPage && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Знайдено: {totalCount}
+              </span>
+            )}
           </div>
+
+          {/* FOLDER GRID VIEW */}
+          {viewMode === 'folders' && !search.trim() && !categoriesMigrationMissing ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <button
+                type="button"
+                onClick={() => openFolder('all')}
+                className="ios-glass flex items-center justify-between rounded-[22px] p-4 text-left transition hover:scale-[1.01] hover:border-indigo-300"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                    style={{ backgroundColor: org.primary_color }}
+                  >
+                    <Package className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                      Усі товари
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {catalogTotalCount} поз.
+                    </p>
+                  </div>
+                </div>
+              </button>
+
+              {categories
+                .slice()
+                .sort(
+                  (a, b) =>
+                    (initialCountsByCategory[b.id] ?? 0) -
+                    (initialCountsByCategory[a.id] ?? 0)
+                )
+                .map((cat) => {
+                  const count = initialCountsByCategory[cat.id] ?? 0;
+                  const meta =
+                    BRANDING_MODE_META[cat.branding_mode] ||
+                    BRANDING_MODE_META.none;
+                  return (
+                    <div
+                      key={cat.id}
+                      onClick={() => openFolder(cat.id)}
+                      className="ios-glass group flex cursor-pointer items-center justify-between rounded-[22px] p-4 transition hover:scale-[1.01] hover:border-indigo-300"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                          <Folder className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                            {cat.name}
+                          </p>
+                          <div className="mt-0.5 flex items-center gap-1.5">
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              {count} поз.
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${meta.badgeCls}`}
+                            >
+                              {meta.short}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingCategory(cat);
+                            setCatModalOpen(true);
+                          }}
+                          title="Налаштувати категорію"
+                          className="rounded-lg p-1.5 text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-slate-700 group-hover:opacity-100 dark:hover:bg-white/10"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+
+              {initialUncategorizedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => openFolder('uncategorized')}
+                  className="ios-glass flex items-center justify-between rounded-[22px] border-dashed p-4 text-left transition hover:scale-[1.01]"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-white/10">
+                      <Folder className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                        Без папки
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {initialUncategorizedCount} поз.
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              {selectedFolder !== 'all' &&
+                selectedFolder !== 'uncategorized' &&
+                (initialBrandsByCategory[selectedFolder]?.length || 0) > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedBrand('all');
+                        setCurrentPage(1);
+                      }}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        selectedBrand === 'all'
+                          ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+                      }`}
+                    >
+                      Усі бренди
+                    </button>
+                    {(initialBrandsByCategory[selectedFolder] || []).map((b) => (
+                      <button
+                        key={b.brand}
+                        type="button"
+                        onClick={() => {
+                          setSelectedBrand(b.brand);
+                          setCurrentPage(1);
+                        }}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                          selectedBrand === b.brand
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+                        }`}
+                      >
+                        {b.brand}{' '}
+                        <span className="opacity-70">({b.count})</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
           {/* MOBILE CARDS */}
           <div className="space-y-3 md:hidden">
@@ -987,6 +1181,7 @@ export default function ProductsClient({
                     fetchProductsPage({
                       q: search,
                       categoryId: selectedFolder,
+                      brand: selectedBrand,
                       page: currentPage - 1,
                     })
                   }
@@ -1001,6 +1196,7 @@ export default function ProductsClient({
                     fetchProductsPage({
                       q: search,
                       categoryId: selectedFolder,
+                      brand: selectedBrand,
                       page: currentPage + 1,
                     })
                   }
@@ -1010,6 +1206,8 @@ export default function ProductsClient({
                 </button>
               </div>
             </div>
+          )}
+            </>
           )}
 
           {dossierProduct && (

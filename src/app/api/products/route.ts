@@ -3,6 +3,7 @@ import { getUserContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
 import { logEvent } from '@/lib/logger';
+import { invalidateProductsCache } from '@/lib/productsCache';
 import {
   parseJsonBody,
   productsMutationSchema,
@@ -39,6 +40,7 @@ export async function GET(request: Request) {
     const canViewCost = isAdmin || Boolean(membership?.permissions?.view_cost_price);
     const q = (searchParams.get('q') || '').trim();
     const categoryId = (searchParams.get('categoryId') || 'all').trim();
+    const brand = (searchParams.get('brand') || '').trim();
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
     const limit = Math.min(
       100,
@@ -73,6 +75,12 @@ export async function GET(request: Request) {
       query = query.eq('category_id', categoryId);
     }
 
+    if (brand === '__none__') {
+      query = query.is('brand', null);
+    } else if (brand && brand !== 'all') {
+      query = query.eq('brand', brand);
+    }
+
     if (q) {
       const tokens = q
         .split(/\s+/)
@@ -94,12 +102,19 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    return NextResponse.json({
-      items: data || [],
-      totalCount: count ?? 0,
-      page,
-      pageSize: limit,
-    });
+    return NextResponse.json(
+      {
+        items: data || [],
+        totalCount: count ?? 0,
+        page,
+        pageSize: limit,
+      },
+      {
+        headers: {
+          'Cache-Control': 'private, max-age=30, stale-while-revalidate=60',
+        },
+      }
+    );
   } catch (err) {
     logEvent('error', 'api.products.get_failed', {
       error: err instanceof Error ? err.message : 'Unknown error',
@@ -177,6 +192,7 @@ export async function POST(request: Request) {
           entityId: body.id,
           metadata: { name: body.name, sale_price: body.salePrice },
         });
+        invalidateProductsCache(body.orgId);
         return NextResponse.json({ data });
       }
 
@@ -202,6 +218,7 @@ export async function POST(request: Request) {
         entityId: data.id,
         metadata: { name: body.name, sale_price: body.salePrice },
       });
+      invalidateProductsCache(body.orgId);
       return NextResponse.json({ data }, { status: 201 });
     }
 
@@ -224,6 +241,7 @@ export async function POST(request: Request) {
         entityType: 'product',
         entityId: body.id,
       });
+      invalidateProductsCache(body.orgId);
       return NextResponse.json({ ok: true });
     }
 

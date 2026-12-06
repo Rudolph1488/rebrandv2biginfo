@@ -150,6 +150,7 @@ export interface ProductRecord {
   sku: string | null;
   category: string | null;
   category_id?: string | null;
+  brand?: string | null;
   sale_price: number;
   cost_price?: number;
   unit: string;

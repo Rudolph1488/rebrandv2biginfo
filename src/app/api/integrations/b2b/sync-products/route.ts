@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
 import { logEvent } from '@/lib/logger';
 import { fetchAllOrgProducts } from '@/lib/fetchAllOrgProducts';
+import { invalidateProductsCache } from '@/lib/productsCache';
 import { z } from 'zod';
 import { parseJsonBody } from '@/lib/validation/apiSchemas';
 
@@ -23,7 +24,9 @@ interface RemoteB2BProduct {
   title?: string;
   sku?: string | null;
   price?: number;
+  costPrice?: number;
   category?: string | null;
+  brand?: string | null;
 }
 
 const INSERT_CHUNK_SIZE = 500;
@@ -189,14 +192,24 @@ export async function POST(request: Request) {
       name: string;
       sku: string | null;
       sale_price: number;
+      cost_price: number;
       category: string | null;
       category_id?: string | null;
+      brand?: string | null;
       is_active: boolean;
     };
 
+    const { error: brandColErr } = await admin
+      .from('products')
+      .select('brand')
+      .limit(1);
+    const hasBrandCol = !brandColErr;
+
     const existingProducts = await fetchAllOrgProducts<ExistingRow>(admin, {
       orgId,
-      columns: 'id, name, sku, sale_price, category, category_id, is_active',
+      columns: hasBrandCol
+        ? 'id, name, sku, sale_price, cost_price, category, category_id, brand, is_active'
+        : 'id, name, sku, sale_price, cost_price, category, category_id, is_active',
     });
 
     const bySku = new Map<string, ExistingRow>();
@@ -217,10 +230,12 @@ export async function POST(request: Request) {
 
       const cleanSku = rp.sku ? String(rp.sku).trim() : null;
       const cleanCategory = (rp.category || 'B2B Каталог').trim();
+      const cleanBrand = rp.brand ? String(rp.brand).trim() || null : null;
       const catId = hasCategoriesTable
         ? categoryIdByName.get(cleanCategory.toLowerCase()) || null
         : undefined;
       const salePrice = Number(rp.price) || 0;
+      const costPrice = Number(rp.costPrice) || 0;
 
       const existing =
         (cleanSku && bySku.get(cleanSku.toLowerCase())) ||
@@ -231,8 +246,10 @@ export async function POST(request: Request) {
         const unchanged =
           existing.name === cleanName &&
           Number(existing.sale_price) === salePrice &&
+          Number(existing.cost_price) === costPrice &&
           (existing.category || '') === cleanCategory &&
           (catId === undefined || (existing.category_id || null) === catId) &&
+          (!hasBrandCol || (existing.brand || null) === cleanBrand) &&
           existing.is_active === true;
 
         if (unchanged) {
@@ -245,11 +262,15 @@ export async function POST(request: Request) {
           sku: cleanSku,
           category: cleanCategory,
           sale_price: salePrice,
+          cost_price: costPrice,
           is_active: true,
           updated_at: now,
         };
         if (catId !== undefined) {
           updatePayload.category_id = catId;
+        }
+        if (hasBrandCol) {
+          updatePayload.brand = cleanBrand;
         }
         toUpdate.push({ id: existing.id, payload: updatePayload });
       } else {
@@ -259,13 +280,16 @@ export async function POST(request: Request) {
           sku: cleanSku,
           category: cleanCategory,
           sale_price: salePrice,
-          cost_price: 0,
+          cost_price: costPrice,
           unit: 'шт',
           is_active: true,
           updated_at: now,
         };
         if (catId !== undefined) {
           insertPayload.category_id = catId;
+        }
+        if (hasBrandCol) {
+          insertPayload.brand = cleanBrand;
         }
         toInsert.push(insertPayload);
 
@@ -275,6 +299,7 @@ export async function POST(request: Request) {
           name: cleanName,
           sku: cleanSku,
           sale_price: salePrice,
+          cost_price: costPrice,
           category: cleanCategory,
           category_id: catId ?? null,
           is_active: true,
@@ -306,6 +331,10 @@ export async function POST(request: Request) {
         )
       );
       updated += results.filter((r) => !r.error).length;
+    }
+
+    if (imported > 0 || updated > 0) {
+      invalidateProductsCache(orgId);
     }
 
     if (imported > 0 || updated > 0 || page === 0) {
