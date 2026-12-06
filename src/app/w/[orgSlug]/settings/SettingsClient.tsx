@@ -12,6 +12,7 @@ import type {
   Organization,
   OrgPermissions,
   OrgRole,
+  PriceTier,
 } from '@/types/crm';
 import {
   Palette,
@@ -108,8 +109,15 @@ export default function SettingsClient({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<
-    'brand' | 'kanban' | 'dictionaries' | 'team' | 'integrations' | 'audit'
+    'brand' | 'prices' | 'kanban' | 'dictionaries' | 'team' | 'integrations' | 'audit'
   >('brand');
+
+  const [priceTiers, setPriceTiers] = useState<PriceTier[]>(
+    Array.isArray(org.price_tiers) ? org.price_tiers : []
+  );
+  const [savingPrices, setSavingPrices] = useState(false);
+  const [pricesSavedMsg, setPricesSavedMsg] = useState(false);
+  const [pricesErrorMsg, setPricesErrorMsg] = useState<string | null>(null);
 
   const [segments, setSegments] = useState<ClientSegmentRecord[]>(initialSegments);
 
@@ -435,6 +443,39 @@ export default function SettingsClient({
     }
   }
 
+  async function handleSavePriceTiers() {
+    setSavingPrices(true);
+    setPricesSavedMsg(false);
+    setPricesErrorMsg(null);
+    const cleaned = priceTiers
+      .map((t, idx) => ({
+        id: t.id || `tier-${idx + 1}`,
+        name: t.name.trim(),
+        coefficient: Math.max(1, Number(t.coefficient) || 1),
+      }))
+      .filter((t) => t.name.length > 0);
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('organizations')
+      .update({ price_tiers: cleaned })
+      .eq('id', org.id);
+
+    setSavingPrices(false);
+    if (error) {
+      setPricesErrorMsg(
+        /price_tiers/i.test(error.message)
+          ? 'Спочатку виконайте SQL-міграцію 0027_org_price_tiers.sql у Supabase'
+          : error.message
+      );
+      return;
+    }
+    setPriceTiers(cleaned);
+    setPricesSavedMsg(true);
+    setTimeout(() => setPricesSavedMsg(false), 3000);
+    router.refresh();
+  }
+
   async function deleteChannel(id: string) {
     const supabase = createClient();
     const { error } = await supabase
@@ -476,6 +517,17 @@ export default function SettingsClient({
           }`}
         >
           <Palette className="h-3.5 w-3.5" /> Загальні та Бренд
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('prices')}
+          className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
+            tab === 'prices'
+              ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+          }`}
+        >
+          <Tags className="h-3.5 w-3.5" /> Групи цін ({priceTiers.length})
         </button>
         <button
           type="button"
@@ -767,6 +819,132 @@ export default function SettingsClient({
           segmentsMigrationMissing={segmentsMigrationMissing}
           inputCls={inputCls}
         />
+      )}
+
+      {/* TAB: PRICE TIERS */}
+      {tab === 'prices' && (
+        <div className="ios-glass space-y-5 rounded-[28px] p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Групи цін (коефіцієнти націнки від собівартості)
+              </h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Наприклад, коефіцієнт <code className="font-mono font-semibold">1.63</code> дає націнку +63% до закупівельної собівартості. Ці рівні можна обирати при створенні замовлень та рахунків.
+              </p>
+            </div>
+            {priceTiers.length === 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setPriceTiers([
+                    { id: 'retail', name: 'Роздріб / B2B базовий', coefficient: 1.63 },
+                    { id: 'small-wholesale', name: 'Малий гурт', coefficient: 1.45 },
+                    { id: 'medium-wholesale', name: 'Середній гурт', coefficient: 1.3 },
+                    { id: 'vip-wholesale', name: 'Великий гурт / VIP', coefficient: 1.18 },
+                  ])
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+              >
+                <Plus className="h-3.5 w-3.5" /> Заповнити типові (4 рівні)
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            {priceTiers.map((tier, idx) => {
+              const markupPct = Math.round(((Number(tier.coefficient) || 1) - 1) * 100);
+              return (
+                <div
+                  key={tier.id || idx}
+                  className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/5"
+                >
+                  <input
+                    type="text"
+                    value={tier.name}
+                    onChange={(e) => {
+                      const next = [...priceTiers];
+                      next[idx] = { ...tier, name: e.target.value };
+                      setPriceTiers(next);
+                    }}
+                    placeholder="Назва групи (напр. Малий гурт)"
+                    className="min-w-[180px] flex-1 bg-transparent text-sm font-medium text-slate-900 outline-none dark:text-white"
+                  />
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-500">Коефіцієнт ×</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      value={tier.coefficient}
+                      onChange={(e) => {
+                        const next = [...priceTiers];
+                        next[idx] = {
+                          ...tier,
+                          coefficient: parseFloat(e.target.value) || 1,
+                        };
+                        setPriceTiers(next);
+                      }}
+                      className="w-24 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold tabular-nums text-slate-900 outline-none dark:border-white/10 dark:bg-white/10 dark:text-white"
+                    />
+                    <span className="min-w-[54px] rounded-lg bg-emerald-50 px-2 py-1 text-center text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      +{markupPct}%
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPriceTiers(priceTiers.filter((_, i) => i !== idx))
+                    }
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setPriceTiers([
+                ...priceTiers,
+                {
+                  id: `tier-${Date.now()}`,
+                  name: 'Нова група цін',
+                  coefficient: 1.35,
+                },
+              ])
+            }
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          >
+            <Plus className="h-3.5 w-3.5" /> Додати групу цін
+          </button>
+
+          <div className="flex items-center gap-3 border-t border-slate-100 pt-4 dark:border-white/10">
+            <button
+              type="button"
+              disabled={savingPrices}
+              onClick={handleSavePriceTiers}
+              className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
+              style={{ backgroundColor: primaryColor }}
+            >
+              {savingPrices && <Loader2 className="h-4 w-4 animate-spin" />}
+              Зберегти групи цін
+            </button>
+            {pricesErrorMsg && (
+              <span className="text-xs font-semibold text-red-600 dark:text-red-400">
+                {pricesErrorMsg}
+              </span>
+            )}
+            {pricesSavedMsg && (
+              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                ✓ Групи цін збережено
+              </span>
+            )}
+          </div>
+        </div>
       )}
 
       {/* TAB 2: KANBAN STAGES */}

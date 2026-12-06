@@ -21,6 +21,12 @@ export interface Profile {
   is_super_admin: boolean;
 }
 
+export interface PriceTier {
+  id: string;
+  name: string;
+  coefficient: number;
+}
+
 export interface Organization {
   id: string;
   name: string;
@@ -45,6 +51,7 @@ export interface Organization {
     phone?: string;
     tax_note?: string;
   } | null;
+  price_tiers?: PriceTier[] | null;
   created_at: string;
   updated_at?: string;
 }

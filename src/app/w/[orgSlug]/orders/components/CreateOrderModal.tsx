@@ -8,6 +8,7 @@ import type {
   BrandingMode,
   ClientRecord,
   OrderStatus,
+  PriceTier,
   PrintZoneRecord,
   ProductRecord,
 } from '@/types/crm';
@@ -106,6 +107,9 @@ interface CreateOrderModalProps {
   onChangeTtn: (v: string) => void;
   notes: string;
   onChangeNotes: (v: string) => void;
+  priceTiers?: PriceTier[];
+  selectedTierId?: string;
+  onChangePriceTier?: (tierId: string) => void;
   saving: boolean;
 }
 
@@ -170,6 +174,9 @@ export function CreateOrderModal({
   onChangeTtn,
   notes,
   onChangeNotes,
+  priceTiers = [],
+  selectedTierId = '',
+  onChangePriceTier,
   saving,
 }: CreateOrderModalProps) {
   if (!open) return null;
@@ -371,7 +378,22 @@ export function CreateOrderModal({
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Позиції замовлення
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                {priceTiers.length > 0 && onChangePriceTier && (
+                  <select
+                    value={selectedTierId}
+                    onChange={(e) => onChangePriceTier(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 outline-none dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                    title="Група цін (коефіцієнт до собівартості)"
+                  >
+                    <option value="">Базова ціна (з номенклатури)</option>
+                    {priceTiers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} (×{t.coefficient})
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <Link
                   href={`/w/${orgSlug}/calculator`}
                   className="text-xs font-semibold text-slate-500 hover:text-indigo-600 hover:underline dark:text-slate-400 dark:hover:text-indigo-400"

@@ -113,6 +113,8 @@ export default function OrderDetailClient({
     Record<string, boolean>
   >({});
   const [activeMockupIdx, setActiveMockupIdx] = useState(0);
+  const priceTiers = org.price_tiers || [];
+  const [selectedTierId, setSelectedTierId] = useState<string>('');
   const [dragOverMockupIdx, setDragOverMockupIdx] = useState<number | null>(
     null
   );
@@ -862,15 +864,52 @@ export default function OrderDetailClient({
                   Редагувати
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setItems([...items, emptyDetailItem(printZones[0])])
-                  }
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Додати позицію
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {priceTiers.length > 0 && (
+                    <select
+                      value={selectedTierId}
+                      onChange={(e) => {
+                        const tierId = e.target.value;
+                        setSelectedTierId(tierId);
+                        const tier = priceTiers.find((t) => t.id === tierId);
+                        if (!tier) return;
+                        const coef = Number(tier.coefficient) || 1;
+                        setItems((prev) =>
+                          prev.map((it) => {
+                            const cost = Number(it.baseCost ?? it.unitCost ?? 0);
+                            if (cost <= 0) return it;
+                            const nextBase = Math.round(cost * coef * 100) / 100;
+                            const printExtra =
+                              (Number(it.unitPrice) || 0) - (Number(it.basePrice) || 0);
+                            return {
+                              ...it,
+                              basePrice: nextBase,
+                              unitPrice: Math.round((nextBase + Math.max(0, printExtra)) * 100) / 100,
+                            };
+                          })
+                        );
+                      }}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 outline-none dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                      title="Застосувати групу цін до позицій"
+                    >
+                      <option value="">Група цін...</option>
+                      {priceTiers.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} (×{t.coefficient})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setItems([...items, emptyDetailItem(printZones[0])])
+                    }
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Додати позицію
+                  </button>
+                </div>
               )}
             </div>
 

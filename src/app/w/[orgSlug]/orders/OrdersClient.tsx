@@ -308,6 +308,8 @@ export default function OrdersClient({
     prefilledClient?.np_warehouse_name || ''
   );
   const [ttn, setTtn] = useState('');
+  const priceTiers = org.price_tiers || [];
+  const [selectedTierId, setSelectedTierId] = useState<string>('');
   const [notes, setNotes] = useState(prefillItem?.notes || '');
   const [items, setItems] = useState<DraftItem[]>(() =>
     prefillItem?.name
@@ -497,10 +499,36 @@ export default function OrdersClient({
     return cat ? cat.branding_mode : 'none';
   }
 
+  function resolveTierPrice(basePrice: number, baseCost: number, tierId: string) {
+    if (!tierId || baseCost <= 0) return basePrice;
+    const tier = priceTiers.find((t) => t.id === tierId);
+    if (!tier) return basePrice;
+    return Math.round(baseCost * (Number(tier.coefficient) || 1) * 100) / 100;
+  }
+
+  function handlePriceTierChange(nextTierId: string) {
+    setSelectedTierId(nextTierId);
+    const tier = priceTiers.find((t) => t.id === nextTierId);
+    if (!tier) return;
+    const coef = Number(tier.coefficient) || 1;
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.baseCost <= 0) return item;
+        const nextBasePrice = Math.round(item.baseCost * coef * 100) / 100;
+        return recalcItemWithOptions(
+          { ...item, basePrice: nextBasePrice },
+          item.selectedOptionIds,
+          item.dtfZones
+        );
+      })
+    );
+  }
+
   function handleProductPick(idx: number, prod: ProductRecord) {
     const next = [...items];
-    const basePrice = Number(prod.sale_price) || 0;
+    const rawSalePrice = Number(prod.sale_price) || 0;
     const baseCost = Number(prod.cost_price ?? 0) || 0;
+    const basePrice = resolveTierPrice(rawSalePrice, baseCost, selectedTierId);
     const mode = resolveBrandingMode(prod);
     const prev = next[idx];
     const keepApparel = mode === 'apparel';
@@ -1554,6 +1582,9 @@ export default function OrdersClient({
         onChangeTtn={setTtn}
         notes={notes}
         onChangeNotes={setNotes}
+        priceTiers={priceTiers}
+        selectedTierId={selectedTierId}
+        onChangePriceTier={handlePriceTierChange}
         saving={saving}
       />
 
