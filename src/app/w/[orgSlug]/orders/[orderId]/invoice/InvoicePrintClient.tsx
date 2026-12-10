@@ -354,9 +354,6 @@ function InvoiceSheet({
           {currencyWord}.
         </p>
         {amountWords && <p className="font-bold text-slate-900">{amountWords}</p>}
-        {req.tax_note && (
-          <p className="pt-1 text-xs text-slate-600">{req.tax_note}</p>
-        )}
       </div>
 
       {/* Signatures */}

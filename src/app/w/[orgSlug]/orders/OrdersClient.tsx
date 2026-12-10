@@ -362,50 +362,63 @@ export default function OrdersClient({
   const activeItemQuery =
     activeItemIdx !== null ? (items[activeItemIdx]?.name || '').trim() : '';
 
-  const productOptions =
-    activeItemQuery.length >= 2 && productSearchResults
-      ? productSearchResults
-      : activeItemQuery
-        ? products
-          .filter(
-            (p) =>
-              p.name.toLowerCase().includes(activeItemQuery.toLowerCase()) ||
-              (p.sku || '').toLowerCase().includes(activeItemQuery.toLowerCase())
-          )
-          .slice(0, 15)
-        : products.slice(0, 15);
+  const productOptions = (() => {
+    const q = activeItemQuery.toLowerCase();
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const pool =
+      q.length >= 2 && productSearchResults ? productSearchResults : products;
+
+    const matched =
+      tokens.length === 0
+        ? pool
+        : pool.filter((p) => {
+            const hay = `${p.name} ${p.sku || ''}`.toLowerCase();
+            return tokens.every((t) => hay.includes(t));
+          });
+
+    if (!q) return matched.slice(0, 15);
+
+    return [...matched]
+      .sort((a, b) => {
+        const an = a.name.toLowerCase();
+        const bn = b.name.toLowerCase();
+        const aStarts = an.startsWith(q) ? 0 : an.includes(q) ? 1 : 2;
+        const bStarts = bn.startsWith(q) ? 0 : bn.includes(q) ? 1 : 2;
+        if (aStarts !== bStarts) return aStarts - bStarts;
+        return an.localeCompare(bn, 'uk');
+      })
+      .slice(0, 15);
+  })();
 
   useEffect(() => {
     if (activeItemIdx === null) return;
     const q = activeItemQuery;
     if (q.length < 2) return;
 
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
-      const supabase = createClient();
-      const prodCols = [
-        'id',
-        'org_id',
-        'name',
-        'sku',
-        'category',
-        ...(productCategories.length > 0 ? ['category_id'] : []),
-        'sale_price',
-        ...(canViewCost ? ['cost_price'] : []),
-        'unit',
-        'is_active',
-        'created_at',
-      ].join(', ');
-      const { data } = await supabase
-        .from('products')
-        .select(prodCols)
-        .eq('org_id', org.id)
-        .eq('is_active', true)
-        .or(`name.ilike.%${q}%,sku.ilike.%${q}%`)
-        .limit(15);
-      if (data) setProductSearchResults(data as unknown as ProductRecord[]);
-    }, 180);
-    return () => clearTimeout(timer);
-  }, [activeItemIdx, activeItemQuery, org.id, canViewCost, productCategories.length]);
+      try {
+        const qs = new URLSearchParams({
+          orgId: org.id,
+          q,
+          limit: '30',
+        });
+        const res = await fetch(`/api/products?${qs.toString()}`, {
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setProductSearchResults((json.items || []) as ProductRecord[]);
+        }
+      } catch {
+        // Ignore aborted or transient errors
+      }
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [activeItemIdx, activeItemQuery, org.id]);
 
   function handleSelectClientObj(found: ClientRecord) {
     setClientId(found.id);
