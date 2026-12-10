@@ -133,7 +133,7 @@ export default function SettingsClient({
   const [invoiceAddress, setInvoiceAddress] = useState(org.invoice_settings?.address || '');
   const [invoicePhone, setInvoicePhone] = useState(org.invoice_settings?.phone || '');
   const [taxNote, setTaxNote] = useState(
-    org.invoice_settings?.tax_note || 'Платник єдиного податку, без ПДВ'
+    org.invoice_settings?.tax_note || ''
   );
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [savingBrand, setSavingBrand] = useState(false);
