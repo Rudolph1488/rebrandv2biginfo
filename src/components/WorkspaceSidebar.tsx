@@ -36,6 +36,7 @@ import {
   BarChart3,
   CheckSquare,
   SlidersHorizontal,
+  Box,
 } from 'lucide-react';
 
 interface Props {
@@ -121,6 +122,13 @@ export default function WorkspaceSidebar({
           label: 'Калькулятор',
           href: `${base}/calculator`,
           icon: Calculator,
+          visible: isAdmin || permissions.orders,
+        },
+        {
+          key: 'mug-3d',
+          label: '3D-конструктор',
+          href: `${base}/mug-3d`,
+          icon: Box,
           visible: isAdmin || permissions.orders,
         },
         {
@@ -308,11 +316,10 @@ export default function WorkspaceSidebar({
         </button>
 
         <div
-          className={`grid transition-all duration-200 ease-out ${
-            switcherOpen
-              ? 'mt-2 grid-rows-[1fr] opacity-100'
-              : 'pointer-events-none grid-rows-[0fr] opacity-0'
-          }`}
+          className={`grid transition-all duration-200 ease-out ${switcherOpen
+            ? 'mt-2 grid-rows-[1fr] opacity-100'
+            : 'pointer-events-none grid-rows-[0fr] opacity-0'
+            }`}
         >
           <div className="overflow-hidden">
             <div className="rounded-2xl border border-white/75 bg-white/50 p-1.5 dark:border-white/10 dark:bg-white/[0.05]">
@@ -379,24 +386,22 @@ export default function WorkspaceSidebar({
                       key={item.href}
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`group relative flex items-center gap-2.5 rounded-2xl px-2.5 py-2 text-[13px] transition-all duration-200 ${
-                        active
-                          ? 'bg-white/85 font-bold text-slate-950 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-white dark:bg-white/[0.14] dark:text-white dark:ring-white/15'
-                          : 'font-medium text-slate-600 hover:bg-white/50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white'
-                      }`}
+                      className={`group relative flex items-center gap-2.5 rounded-2xl px-2.5 py-2 text-[13px] transition-all duration-200 ${active
+                        ? 'bg-white/85 font-bold text-slate-950 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-white dark:bg-white/[0.14] dark:text-white dark:ring-white/15'
+                        : 'font-medium text-slate-600 hover:bg-white/50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white'
+                        }`}
                     >
                       <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-all duration-200 ${
-                          active
-                            ? 'text-white'
-                            : 'bg-white/60 text-slate-500 group-hover:bg-white group-hover:text-slate-900 dark:bg-white/[0.06] dark:text-slate-400 dark:group-hover:bg-white/15 dark:group-hover:text-white'
-                        }`}
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-all duration-200 ${active
+                          ? 'text-white'
+                          : 'bg-white/60 text-slate-500 group-hover:bg-white group-hover:text-slate-900 dark:bg-white/[0.06] dark:text-slate-400 dark:group-hover:bg-white/15 dark:group-hover:text-white'
+                          }`}
                         style={
                           active
                             ? {
-                                backgroundColor: org.primary_color,
-                                boxShadow: `0 4px 14px -2px ${org.primary_color}88`,
-                              }
+                              backgroundColor: org.primary_color,
+                              boxShadow: `0 4px 14px -2px ${org.primary_color}88`,
+                            }
                             : undefined
                         }
                       >
@@ -535,16 +540,14 @@ export default function WorkspaceSidebar({
               <Link
                 key={t.href}
                 href={t.href}
-                className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[10px] font-semibold transition ${
-                  active
-                    ? 'text-slate-900 dark:text-white'
-                    : 'text-slate-400 dark:text-slate-500'
-                }`}
+                className={`flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[10px] font-semibold transition ${active
+                  ? 'text-slate-900 dark:text-white'
+                  : 'text-slate-400 dark:text-slate-500'
+                  }`}
               >
                 <div
-                  className={`flex h-7 w-11 items-center justify-center rounded-full transition ${
-                    active ? 'bg-slate-900/10 dark:bg-white/15' : ''
-                  }`}
+                  className={`flex h-7 w-11 items-center justify-center rounded-full transition ${active ? 'bg-slate-900/10 dark:bg-white/15' : ''
+                    }`}
                 >
                   <Icon
                     className="h-4 w-4"
